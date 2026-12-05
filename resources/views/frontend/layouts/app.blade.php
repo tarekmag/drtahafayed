@@ -2,6 +2,7 @@
     use App\Support\Asset;
     use App\Support\Content;
     use App\Support\MediaEmbed;
+    use App\Support\MetaPixel;
     use App\Support\Seo\PageUrls;
     use App\Support\Seo\SearchIndexing;
 
@@ -24,6 +25,7 @@
     $isHome = request()->routeIs('site.home');
     $contact = Content::contact();
     $hasDock = $contact['phone'] !== '' || $contact['whatsapp'] !== '';
+    $externalBookingUrl = $contact['booking_url'];
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $locale }}" dir="{{ $direction }}">
@@ -75,13 +77,60 @@
         t.src=v;s=b.getElementsByTagName(e)[0];
         s.parentNode.insertBefore(t,s)}(window, document,'script',
         'https://connect.facebook.net/en_US/fbevents.js');
-        fbq('init', '1013801091792988');
+        fbq('init', '{{ MetaPixel::ID }}');
         fbq('track', 'PageView');
     </script>
         <noscript><img height="1" width="1" style="display:none"
-        src="https://www.facebook.com/tr?id=1013801091792988&ev=PageView&noscript=1"
+        src="https://www.facebook.com/tr?id={{ MetaPixel::ID }}&ev=PageView&noscript=1"
         />
     </noscript>
+    @if ($externalBookingUrl !== '')
+        <meta name="booking-lead-url" content="{{ $externalBookingUrl }}">
+    @endif
+    <script>
+        (() => {
+            const bookingLeadUrl = document.querySelector('meta[name="booking-lead-url"]')?.content ?? '';
+
+            const track = (eventName, contentName) => {
+                if (typeof fbq !== 'function') {
+                    return;
+                }
+
+                fbq('track', eventName, { content_name: contentName });
+            };
+
+            document.addEventListener('click', (event) => {
+                const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+                const link = target?.closest('a[href]');
+
+                if (!link) {
+                    return;
+                }
+
+                const href = link.getAttribute('href') ?? '';
+
+                if (href.includes('wa.me/') || href.includes('api.whatsapp.com')) {
+                    track('Lead', 'WhatsApp');
+
+                    return;
+                }
+
+                if (href.startsWith('tel:')) {
+                    track('Contact', 'Phone');
+
+                    return;
+                }
+
+                if (bookingLeadUrl === '') {
+                    return;
+                }
+
+                if (link.href === new URL(bookingLeadUrl, window.location.origin).href) {
+                    track('Lead', 'Booking');
+                }
+            }, true);
+        })();
+    </script>
         <!-- End Meta Pixel Code -->
     @stack('styles')
     @livewireStyles

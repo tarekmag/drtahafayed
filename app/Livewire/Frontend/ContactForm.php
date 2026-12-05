@@ -6,6 +6,7 @@ use App\Mail\ContactInquiryMail;
 use App\Models\Contact;
 use App\Support\Content;
 use App\Support\LocaleText;
+use App\Support\MetaPixel;
 use App\View\Presenters\ServicePresenter;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -68,6 +69,7 @@ class ContactForm extends Component
 
         $this->reset('name', 'phone', 'branch', 'service', 'message');
         $this->sent = true;
+        $this->js(MetaPixel::track('Lead', 'Booking request'));
     }
 
     public function sendWhatsApp(): void
@@ -89,6 +91,7 @@ class ContactForm extends Component
 
         $encoded = json_encode($url);
         $this->js('if (window.__waPending) { window.__waPending.location = '.$encoded.'; window.__waPending = null; } else { window.open('.$encoded.', "_blank", "noopener"); }');
+        $this->js(MetaPixel::track('Lead', 'WhatsApp'));
     }
 
     public function render()
