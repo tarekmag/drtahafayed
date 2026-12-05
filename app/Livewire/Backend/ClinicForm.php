@@ -76,11 +76,19 @@ class ClinicForm extends Component
         }
     }
 
-    public function updatedName(string $value, string $key): void
+    public function updatedName(mixed $value, ?string $key = null): void
     {
-        if ($key === 'en' && $this->clinicId === null && trim($this->slug) === '') {
-            $this->slug = Str::slug($value);
+        if ($key !== null && $key !== 'en') {
+            return;
         }
+
+        if ($this->clinicId !== null || trim($this->slug) !== '') {
+            return;
+        }
+
+        $english = is_array($value) ? ($value['en'] ?? '') : $value;
+
+        $this->slug = Str::slug((string) $english);
     }
 
     public function removePhoto(int $index): void

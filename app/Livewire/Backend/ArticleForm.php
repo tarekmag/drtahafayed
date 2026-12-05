@@ -81,11 +81,19 @@ class ArticleForm extends Component
         }
     }
 
-    public function updatedTitle(string $value, string $key): void
+    public function updatedTitle(mixed $value, ?string $key = null): void
     {
-        if ($key === 'en' && $this->articleId === null && trim($this->slug) === '') {
-            $this->slug = Str::slug($value);
+        if ($key !== null && $key !== 'en') {
+            return;
         }
+
+        if ($this->articleId !== null || trim($this->slug) !== '') {
+            return;
+        }
+
+        $english = is_array($value) ? ($value['en'] ?? '') : $value;
+
+        $this->slug = Str::slug((string) $english);
     }
 
     public function save(): void

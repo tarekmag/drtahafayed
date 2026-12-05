@@ -34,7 +34,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="title-ar" class="form-label">Title (Arabic)</label>
-                            <input id="title-ar" type="text" class="form-control @error('title.ar') is-invalid @enderror" wire:model="title.ar">
+                            <input id="title-ar" type="text" class="form-control @error('title.ar') is-invalid @enderror" wire:model.blur="title.ar">
                             @error('title.ar') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                     </div>
