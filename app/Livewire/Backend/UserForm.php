@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Backend;
 
+use App\Enums\RoleName;
 use App\Models\User;
+use App\Support\Authorization\Permissions;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Spatie\Permission\Models\Role;
 
 class UserForm extends Component
 {
@@ -19,6 +22,8 @@ class UserForm extends Component
 
     public string $passwordConfirmation = '';
 
+    public string $role = RoleName::Secretary->value;
+
     public string $noticeType = 'success';
 
     public ?string $noticeMessage = null;
@@ -31,6 +36,7 @@ class UserForm extends Component
             $this->userId = $user->id;
             $this->name = $user->name;
             $this->email = $user->email;
+            $this->role = $user->roles->first()?->name ?? RoleName::Secretary->value;
         }
 
         if ($message = session('userNotice')) {
@@ -66,6 +72,10 @@ class UserForm extends Component
 
         $user->save();
 
+        if (auth()->user()?->can(Permissions::UsersUpdate)) {
+            $user->syncRoles([$this->role]);
+        }
+
         $this->password = '';
         $this->passwordConfirmation = '';
 
@@ -81,7 +91,9 @@ class UserForm extends Component
 
     public function render()
     {
-        return view('livewire.backend.user-form');
+        return view('livewire.backend.user-form', [
+            'roles' => Role::query()->orderBy('name')->pluck('name'),
+        ]);
     }
 
     /**
@@ -92,6 +104,7 @@ class UserForm extends Component
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->userId)],
+            'role' => ['required', 'exists:roles,name'],
             'password' => [
                 $this->userId === null ? 'required' : 'nullable',
                 'string',

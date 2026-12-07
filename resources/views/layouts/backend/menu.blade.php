@@ -134,6 +134,14 @@
                     </a>
                 </li>
 
+                @can('roles.view')
+                    <li class="nav-item">
+                        <a class="nav-link menu-link" href="{{ route('backend.roles.index') }}">
+                            <i class="mdi mdi-shield-account"></i> <span>Roles</span>
+                        </a>
+                    </li>
+                @endcan
+
             </ul>
         </div>
         <!-- Sidebar -->

@@ -4,6 +4,8 @@ namespace Tests\Feature\Livewire\Frontend;
 
 use App\Livewire\Frontend\ContactForm;
 use App\Mail\ContactInquiryMail;
+use App\Models\Booking;
+use App\Models\Clinic;
 use App\Models\ClinicContact;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -22,24 +24,41 @@ class ContactFormTest extends TestCase
             'email' => 'clinic@example.com',
         ]);
 
+        $clinic = Clinic::query()->create([
+            'slug' => 'nasr-city',
+            'name' => ['ar' => 'مدينة نصر', 'en' => 'Nasr City'],
+            'address' => ['ar' => 'عنوان', 'en' => 'Address'],
+            'days' => [0, 1, 2, 3, 4, 5, 6],
+            'opens' => '10:00',
+            'closes' => '22:00',
+            'photos' => [],
+        ]);
+
         Livewire::test(ContactForm::class)
             ->set('name', 'Nada')
             ->set('phone', '01029305718')
+            ->set('clinicId', (string) $clinic->id)
+            ->set('bookingDate', today()->toDateString())
             ->set('message', 'I need an appointment')
             ->call('submit')
             ->assertHasNoErrors()
             ->assertSet('sent', true)
             ->assertJs('if (typeof fbq === "function") { fbq("track", "Lead", {"content_name":"Booking request"}); }');
 
-        $this->assertDatabaseHas('contacts', [
-            'name' => 'Nada',
-            'phone' => '01029305718',
-            'message' => 'I need an appointment',
-        ]);
+        $this->assertDatabaseCount('contacts', 0);
+        $this->assertDatabaseHas('patients', ['name' => 'Nada']);
+        $this->assertTrue(
+            Booking::query()
+                ->where('clinic_id', $clinic->id)
+                ->whereDate('booking_date', today())
+                ->where('source', 'website')
+                ->where('status', 'new')
+                ->exists()
+        );
 
         Mail::assertSent(ContactInquiryMail::class, function (ContactInquiryMail $mail): bool {
             return $mail->hasTo('clinic@example.com')
-                && $mail->contact->name === 'Nada';
+                && $mail->booking->patient->name === 'Nada';
         });
     }
 
@@ -47,7 +66,7 @@ class ContactFormTest extends TestCase
     {
         Livewire::test(ContactForm::class)
             ->call('submit')
-            ->assertHasErrors(['name', 'phone'])
+            ->assertHasErrors(['name', 'phone', 'clinicId', 'bookingDate'])
             ->assertNoJs();
 
         $this->assertDatabaseCount('contacts', 0);

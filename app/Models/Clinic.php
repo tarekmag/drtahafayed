@@ -35,6 +35,21 @@ class Clinic extends Model
         ];
     }
 
+    public function localizedName(?string $locale = null): string
+    {
+        $locale = $locale ?? app()->getLocale();
+        $name = $this->name ?? [];
+
+        return (string) ($name[$locale] ?? $name['ar'] ?? $name['en'] ?? $this->slug);
+    }
+
+    public function isOpenOn(\DateTimeInterface $date): bool
+    {
+        $days = array_map(intval(...), $this->days ?? []);
+
+        return in_array((int) $date->format('w'), $days, true);
+    }
+
     /**
      * Same shape the public views already read from Content::clinics().
      *

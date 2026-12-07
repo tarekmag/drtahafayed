@@ -1,0 +1,314 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\BookingSource;
+use App\Enums\BookingStatus;
+use App\Enums\ContactLabel;
+use App\Enums\NoteKind;
+use App\Enums\QueuePriorityReason;
+use App\Enums\RoleName;
+use App\Livewire\Desk\BookingsPage;
+use App\Livewire\Desk\DoctorScreen;
+use App\Livewire\Desk\PatientsPage;
+use App\Livewire\Desk\QueuePage;
+use App\Models\AuditLog;
+use App\Models\QueueDay;
+use App\Services\Desk\BookingService;
+use App\Services\Desk\ConsultationService;
+use App\Services\Desk\DeskRuleException;
+use App\Services\Desk\PatientNoteService;
+use App\Services\Desk\PatientService;
+use App\Services\Desk\QueueService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+use Tests\Concerns\InteractsWithDesk;
+use Tests\TestCase;
+
+class DeskOperationsTest extends TestCase
+{
+    use InteractsWithDesk, RefreshDatabase;
+
+    public function test_search_shows_every_patient_who_shares_a_phone_before_a_new_record_is_created(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $patients = app(PatientService::class);
+        $clinic = $this->clinic();
+        $bookings = app(BookingService::class);
+
+        $father = $patients->create('أحمد', '01000000001', ContactLabel::Self, $secretary);
+        $bookings->create($father, $clinic, today(), BookingSource::Phone, null, $secretary);
+        $son = $patients->create('يوسف', '01000000001', ContactLabel::Family, $secretary);
+
+        $found = $patients->search('01000000001');
+
+        $this->assertCount(2, $found);
+        $this->assertEqualsCanonicalizing([$father->id, $son->id], $found->pluck('id')->all());
+        $this->assertTrue($found->firstWhere('id', $father->id)->bookings->isNotEmpty());
+    }
+
+    public function test_a_patient_can_be_created_without_a_phone(): void
+    {
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $this->deskUser(RoleName::Secretary));
+
+        $this->assertSame('منى', $patient->name);
+        $this->assertCount(0, $patient->contacts);
+    }
+
+    public function test_only_cancellation_frees_the_same_clinic_day(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $bookings = app(BookingService::class);
+        $booking = $bookings->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        $bookings->markNoShow($booking, $secretary);
+
+        $this->expectException(DeskRuleException::class);
+        $bookings->create($patient, $clinic, today(), BookingSource::WalkIn, null, $secretary);
+    }
+
+    public function test_a_completed_visit_still_blocks_another_booking(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', '01000000002', ContactLabel::Self, $secretary);
+        $bookings = app(BookingService::class);
+        $booking = $bookings->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+        app(QueueService::class)->arrive($booking, $secretary);
+        $booking->refresh();
+        app(ConsultationService::class)->start($booking, $doctor);
+        app(ConsultationService::class)->complete($booking->refresh(), $doctor);
+
+        $this->expectException(DeskRuleException::class);
+        $bookings->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+    }
+
+    public function test_cancellation_allows_a_new_booking_on_the_same_day(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $bookings = app(BookingService::class);
+        $booking = $bookings->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+        $bookings->cancel($booking, $secretary);
+
+        $replacement = $bookings->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        $this->assertSame(BookingStatus::New, $replacement->status);
+        $this->assertSame(1, $replacement->active_slot);
+        $this->assertNull($booking->refresh()->active_slot);
+    }
+
+    public function test_the_first_arrival_on_an_empty_day_receives_queue_number_one(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::WalkIn, null, $secretary);
+
+        $arrived = app(QueueService::class)->arrive($booking, $secretary);
+
+        $this->assertSame(1, $arrived->queue_number);
+        $this->assertSame(1, $arrived->sort_order);
+        $this->assertDatabaseHas('queue_days', [
+            'clinic_id' => $clinic->id,
+            'last_queue_number' => 1,
+            'last_sort_order' => 1,
+        ]);
+        $this->assertNotNull($arrived->arrived_at);
+    }
+
+    public function test_queue_numbers_stay_unique_for_the_clinic_day(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $service = app(BookingService::class);
+        $queue = app(QueueService::class);
+        $first = $queue->arrive($service->create(
+            app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary),
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            null,
+            $secretary,
+        ), $secretary);
+        $second = $queue->arrive($service->create(
+            app(PatientService::class)->create('يوسف', null, ContactLabel::Self, $secretary),
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            null,
+            $secretary,
+        ), $secretary);
+
+        $this->assertSame(2, $second->queue_number);
+        $this->assertSame(1, QueueDay::query()->count());
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $second->queue_number = $first->queue_number;
+        $second->save();
+    }
+
+    public function test_a_patient_inside_consultation_cannot_be_reordered(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        $bookings = app(BookingService::class);
+        $queue = app(QueueService::class);
+        $first = $queue->arrive($bookings->create(
+            app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary),
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            null,
+            $secretary,
+        ), $secretary);
+        $queue->arrive($bookings->create(
+            app(PatientService::class)->create('يوسف', null, ContactLabel::Self, $secretary),
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            null,
+            $secretary,
+        ), $secretary);
+        app(ConsultationService::class)->start($first, $doctor);
+
+        $this->expectException(DeskRuleException::class);
+        $queue->move($first->refresh(), 1, QueuePriorityReason::Emergency, 'طارئ', $secretary);
+    }
+
+    public function test_a_doctor_cannot_create_a_booking_or_edit_an_administrative_note(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $note = app(PatientNoteService::class)->create($secretary, $patient, NoteKind::Administrative, 'تأخر في المرة السابقة');
+
+        $this->expectException(AuthorizationException::class);
+        app(PatientNoteService::class)->update($doctor, $note, 'نص جديد', 'تصحيح');
+    }
+
+    public function test_a_secretary_cannot_read_clinical_notes(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+
+        $this->expectException(AuthorizationException::class);
+        app(PatientNoteService::class)->clinicalNotes($secretary, $patient);
+    }
+
+    public function test_editing_a_clinical_note_stores_the_previous_text_reason_and_author(): void
+    {
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, null);
+        $notes = app(PatientNoteService::class);
+        $note = $notes->create($doctor, $patient, NoteKind::Clinical, 'النص الأول');
+
+        $notes->update($doctor, $note, 'النص بعد التعديل', 'تصحيح التشخيص');
+
+        $log = AuditLog::query()->where('action', 'note.updated')->first();
+
+        $this->assertNotNull($log);
+        $this->assertSame($doctor->id, $log->user_id);
+        $this->assertSame('النص الأول', $log->properties['before_body']);
+        $this->assertSame('النص بعد التعديل', $log->properties['after_body']);
+        $this->assertSame('تصحيح التشخيص', $log->properties['reason']);
+        $this->assertNotNull($log->created_at);
+        $this->assertSame('النص بعد التعديل', $note->refresh()->body);
+    }
+
+    public function test_a_doctor_cannot_create_a_booking(): void
+    {
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, null);
+
+        $this->expectException(AuthorizationException::class);
+        app(BookingService::class)->create($patient, $this->clinic(), today(), BookingSource::Phone, null, $doctor);
+    }
+
+    public function test_the_doctor_screen_shows_how_long_the_patient_has_waited_and_the_reason_on_that_turn(): void
+    {
+        Carbon::setTestNow(now()->startOfMinute());
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(QueueService::class)->arrive(
+            app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary),
+            $secretary,
+        );
+        $booking->arrived_at = now()->subMinutes(12);
+        $booking->priority_reason = QueuePriorityReason::Emergency;
+        $booking->priority_note = 'طفل';
+        $booking->save();
+        app(QueueService::class)->arrive(
+            app(BookingService::class)->create(
+                app(PatientService::class)->create('يوسف', null, ContactLabel::Self, $secretary),
+                $clinic,
+                today(),
+                BookingSource::Phone,
+                null,
+                $secretary,
+            ),
+            $secretary,
+        );
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->assertSee('بقاله 12 دقيقة')
+            ->assertSee('طفل')
+            ->assertDontSee('سبب تغيير هذا الدور');
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->assertSeeInOrder(['منى', 'سبب تغيير هذا الدور'])
+            ->set('notes.'.$booking->id, 'تأخير للطفل')
+            ->call('move', $booking->id, 1);
+
+        $this->assertSame('تأخير للطفل', $booking->refresh()->priority_note);
+    }
+
+    public function test_the_website_booking_message_is_visible_to_the_secretary_and_the_doctor(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('سارة', '01099998888', ContactLabel::Self, null);
+        $booking = app(BookingService::class)->create(
+            $patient,
+            $clinic,
+            today(),
+            BookingSource::Website,
+            "استشارة عامة\nألم في الجانب الأيمن",
+            null,
+        );
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->assertSee('ألم في الجانب الأيمن');
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSee('ألم في الجانب الأيمن');
+
+        Livewire::actingAs($secretary)
+            ->test(PatientsPage::class)
+            ->call('choose', $patient->id)
+            ->assertSee('ألم في الجانب الأيمن');
+
+        app(QueueService::class)->arrive($booking, $secretary);
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->assertSee('ألم في الجانب الأيمن')
+            ->call('openPatient', $patient->id)
+            ->assertSee('ألم في الجانب الأيمن');
+    }
+}

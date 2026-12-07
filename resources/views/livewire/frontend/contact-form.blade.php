@@ -20,14 +20,27 @@
             <small class="field-error">{{ $message }}</small>
         @enderror
     </label>
-    <label class="form-field">
-        <span>{{ __('site.contact.branch') }}</span>
-        <select wire:model="branch">
+    <label class="form-field @error('clinicId') is-invalid @enderror">
+        <span>{{ __('site.contact.branch') }} *</span>
+        <select wire:model="clinicId" required>
             <option value="">{{ __('site.contact.branch_any') }}</option>
-            @foreach ($branches as $branchName)
-                <option value="{{ $branchName }}">{{ $branchName }}</option>
+            @foreach ($clinics as $clinic)
+                <option value="{{ $clinic->id }}">{{ $clinic->localizedName() }}</option>
             @endforeach
         </select>
+        @error('clinicId')
+            <small class="field-error">{{ $message }}</small>
+        @enderror
+    </label>
+    <label class="form-field @error('bookingDate') is-invalid @enderror">
+        <span>{{ __('site.contact.date') }} *</span>
+        <input type="date" wire:model="bookingDate" required>
+        @error('bookingDate')
+            <small class="field-error">{{ $message }}</small>
+        @enderror
+        @error('booking_date')
+            <small class="field-error">{{ $message }}</small>
+        @enderror
     </label>
     <label class="form-field">
         <span>{{ __('site.contact.service') }}</span>

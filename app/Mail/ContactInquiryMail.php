@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Models\Contact;
+use App\Models\Booking;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -13,12 +13,12 @@ class ContactInquiryMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Contact $contact) {}
+    public function __construct(public Booking $booking) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'New clinic message from '.$this->contact->name,
+            subject: 'New clinic booking from '.$this->booking->patient->name,
         );
     }
 

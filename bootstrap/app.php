@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureBackendAccess;
 use App\Http\Middleware\PreventSearchIndexing;
 use App\Http\Middleware\RecordPageView;
 use App\Http\Middleware\RedirectToCanonicalUrl;
@@ -22,10 +23,24 @@ return Application::configure(basePath: dirname(__DIR__))
             'set-locale' => SetLocale::class,
             'record-page-view' => RecordPageView::class,
             'noindex' => PreventSearchIndexing::class,
+            'backend.access' => EnsureBackendAccess::class,
         ]);
 
-        $middleware->redirectGuestsTo(fn () => route('backend.login'));
-        $middleware->redirectUsersTo('/backend');
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('desk', 'desk/*')) {
+                return route('desk.login');
+            }
+
+            return route('backend.login');
+        });
+
+        $middleware->redirectUsersTo(function (Request $request) {
+            if ($request->is('desk', 'desk/*')) {
+                return route('desk.home');
+            }
+
+            return '/backend';
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

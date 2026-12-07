@@ -56,6 +56,18 @@
                         </div>
                     </div>
                     <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="role" class="form-label">Role</label>
+                            <select id="role" class="form-select @error('role') is-invalid @enderror" wire:model="role">
+                                @foreach ($roles as $roleName)
+                                    <option value="{{ $roleName }}">{{ \App\Enums\RoleName::labelFor($roleName) }}</option>
+                                @endforeach
+                            </select>
+                            <div class="form-text">الدكتور للكشف، والسكرتيرة للحجوزات والانتظار.</div>
+                            @error('role') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-6">
                         <div class="mb-0">
                             <label for="password-confirmation" class="form-label">Confirm password</label>
                             <input id="password-confirmation" type="password" class="form-control" wire:model="passwordConfirmation" autocomplete="new-password">

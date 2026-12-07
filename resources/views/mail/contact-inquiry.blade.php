@@ -1,21 +1,17 @@
 <x-mail::message>
-# New clinic message
+# New clinic booking
 
-**Name:** {{ $contact->name }}
+**Name:** {{ $booking->patient->name }}
 
-**Phone:** {{ $contact->phone }}
+**Phone:** {{ $booking->patient->contacts->pluck('phone')->filter()->join(', ') }}
 
-@if ($contact->branch)
-**Branch:** {{ $contact->branch }}
-@endif
+**Clinic:** {{ $booking->clinic->localizedName() }}
 
-@if ($contact->service)
-**Service:** {{ $contact->service }}
-@endif
+**Date:** {{ $booking->booking_date->toDateString() }}
 
-@if ($contact->message)
+@if ($booking->notes)
 **Message:**
 
-{{ $contact->message }}
+{{ $booking->notes }}
 @endif
 </x-mail::message>

@@ -3,6 +3,7 @@
 namespace App\Livewire\Backend;
 
 use App\Models\User;
+use App\Support\Authorization\Permissions;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -35,6 +36,8 @@ class UsersTable extends Component
 
     public function delete(int $userId): void
     {
+        abort_unless(auth()->user()?->can(Permissions::UsersUpdate), 403);
+
         $user = User::query()->findOrFail($userId);
 
         if ($user->id === Auth::id()) {
@@ -49,6 +52,8 @@ class UsersTable extends Component
             return;
         }
 
+        $user->syncRoles([]);
+        $user->permissions()->detach();
         $user->delete();
         $this->notify('success', 'User deleted.');
     }
@@ -56,6 +61,7 @@ class UsersTable extends Component
     public function render()
     {
         $users = User::query()
+            ->with('roles')
             ->when($this->search !== '', function ($query) {
                 $term = '%'.trim($this->search).'%';
 

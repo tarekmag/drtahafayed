@@ -2,10 +2,14 @@
 
 namespace App\Livewire\Frontend;
 
+use App\Enums\BookingSource;
+use App\Enums\ContactLabel;
 use App\Mail\ContactInquiryMail;
-use App\Models\Contact;
+use App\Models\Clinic;
+use App\Services\Desk\BookingService;
+use App\Services\Desk\DeskRuleException;
+use App\Services\Desk\PatientService;
 use App\Support\Content;
-use App\Support\LocaleText;
 use App\Support\MetaPixel;
 use App\View\Presenters\ServicePresenter;
 use Illuminate\Support\Facades\Mail;
@@ -18,7 +22,9 @@ class ContactForm extends Component
 
     public string $phone = '';
 
-    public string $branch = '';
+    public string $clinicId = '';
+
+    public string $bookingDate = '';
 
     public string $service = '';
 
@@ -28,6 +34,26 @@ class ContactForm extends Component
 
     public function rules(): array
     {
+        return $this->leadRules();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function bookingRules(): array
+    {
+        return [
+            ...$this->leadRules(),
+            'clinicId' => ['required', 'integer', 'exists:clinics,id'],
+            'bookingDate' => ['required', 'date'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function leadRules(): array
+    {
         return [
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail): void {
@@ -35,7 +61,6 @@ class ContactForm extends Component
                     $fail(__('site.contact.invalid_phone'));
                 }
             }],
-            'branch' => ['nullable', 'string', 'max:160'],
             'service' => ['nullable', 'string', 'max:160'],
             'message' => ['nullable', 'string', 'max:2000'],
         ];
@@ -49,25 +74,37 @@ class ContactForm extends Component
         ];
     }
 
-    public function submit(): void
+    public function submit(PatientService $patients, BookingService $bookings): void
     {
-        $this->validate();
+        $this->validate($this->bookingRules());
 
-        $contact = Contact::query()->create([
-            'name' => $this->name,
-            'phone' => $this->phone,
-            'branch' => $this->branch !== '' ? $this->branch : null,
-            'service' => $this->service !== '' ? $this->service : null,
-            'message' => $this->message !== '' ? $this->message : null,
-        ]);
+        $clinic = Clinic::query()->findOrFail($this->clinicId);
+        $patient = $patients->create($this->name, $this->phone, ContactLabel::Self, null);
+        $notes = trim(implode("\n", array_filter([$this->service, $this->message])));
 
+        try {
+            $booking = $bookings->create(
+                $patient,
+                $clinic,
+                $this->bookingDate,
+                BookingSource::Website,
+                $notes !== '' ? $notes : null,
+                null,
+            );
+        } catch (DeskRuleException $exception) {
+            $this->addError($exception->field, $exception->getMessage());
+
+            return;
+        }
+
+        $booking->load('patient.contacts', 'clinic');
         $inbox = Content::contact()['email'];
 
         if ($inbox !== '') {
-            Mail::to($inbox)->send(new ContactInquiryMail($contact));
+            Mail::to($inbox)->send(new ContactInquiryMail($booking));
         }
 
-        $this->reset('name', 'phone', 'branch', 'service', 'message');
+        $this->reset('name', 'phone', 'clinicId', 'bookingDate', 'service', 'message');
         $this->sent = true;
         $this->js(MetaPixel::track('Lead', 'Booking request'));
     }
@@ -97,11 +134,7 @@ class ContactForm extends Component
     public function render()
     {
         return view('livewire.frontend.contact-form', [
-            'branches' => Content::clinics()
-                ->map(fn (array $clinic) => LocaleText::get($clinic['name'] ?? ''))
-                ->filter()
-                ->values()
-                ->all(),
+            'clinics' => Clinic::query()->where('is_active', true)->orderBy('sort')->get(),
             'services' => Content::services()
                 ->map(fn (array $service) => ServicePresenter::make($service)->title)
                 ->filter()
@@ -117,7 +150,8 @@ class ContactForm extends Component
             __('site.contact.wa_intro'),
             $this->name !== '' ? __('site.contact.name').': '.$this->name : '',
             $this->phone !== '' ? __('site.contact.phone').': '.$this->phone : '',
-            $this->branch !== '' ? __('site.contact.branch').': '.$this->branch : '',
+            $this->clinicId !== '' ? __('site.contact.branch').': '.Clinic::query()->find($this->clinicId)?->localizedName() : '',
+            $this->bookingDate !== '' ? __('site.contact.date').': '.$this->bookingDate : '',
             $this->service !== '' ? __('site.contact.service').': '.$this->service : '',
             $this->message,
         ]);
