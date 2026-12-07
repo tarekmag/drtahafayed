@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire\Backend;
 
+use App\Enums\DeskLanding;
 use App\Enums\RoleName;
 use App\Livewire\Backend\RolesPage;
 use App\Models\User;
@@ -39,6 +40,23 @@ class RolesPageTest extends TestCase
                 return in_array(Permissions::ConsultationStart, $selected, true)
                     && ! in_array(Permissions::BookingsCreate, $selected, true);
             });
+    }
+
+    public function test_the_secretary_starts_on_the_bookings_page(): void
+    {
+        $secretary = Role::query()->where('name', RoleName::Secretary->value)->firstOrFail();
+
+        Livewire::actingAs($this->deskUser(RoleName::Admin))
+            ->test(RolesPage::class)
+            ->call('select', $secretary->id)
+            ->assertSet('landing', DeskLanding::Bookings->value)
+            ->assertSee('بعد تسجيل الدخول يفتح')
+            ->assertSee('قائمة الحجوزات ورسالة المريض، من غير أرقام الملخص.')
+            ->set('landing', DeskLanding::Queue->value)
+            ->call('save')
+            ->assertSet('saved', 'تم حفظ الصلاحيات وصفحة الدخول.');
+
+        $this->assertSame(DeskLanding::Queue->value, $secretary->refresh()->landing_page);
     }
 
     public function test_a_custom_role_can_be_renamed_and_deleted(): void

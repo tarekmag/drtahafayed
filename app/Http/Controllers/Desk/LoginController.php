@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Desk;
 
+use App\Enums\DeskLanding;
 use App\Http\Controllers\Controller;
 use App\Support\Authorization\Permissions;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
@@ -36,6 +37,8 @@ class LoginController extends Controller
                 'email' => 'هذا الحساب غير مصرح له بلوحة العيادات.',
             ]);
         }
+
+        return redirect()->route(DeskLanding::for($user)->routeName());
     }
 
     public function logout(Request $request)

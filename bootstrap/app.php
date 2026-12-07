@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DeskLanding;
 use App\Http\Middleware\EnsureBackendAccess;
 use App\Http\Middleware\PreventSearchIndexing;
 use App\Http\Middleware\RecordPageView;
@@ -36,7 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectUsersTo(function (Request $request) {
             if ($request->is('desk', 'desk/*')) {
-                return route('desk.home');
+                return route(DeskLanding::for($request->user())->routeName());
             }
 
             return '/backend';

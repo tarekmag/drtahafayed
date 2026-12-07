@@ -58,6 +58,25 @@
                     <h5 class="card-title mb-1">صلاحيات {{ $current ? \App\Enums\RoleName::labelFor($current->name) : 'الدور' }}</h5>
                     <p class="text-muted mb-0">{{ $current ? \App\Enums\RoleName::descriptionFor($current->name) : '' }}</p>
                 </div>
+                <div class="card-body border-bottom">
+                    <h6 class="mb-1">بعد تسجيل الدخول يفتح</h6>
+                    <p class="text-muted small">اختَر الصفحة الأولى. لو مش لوحة اليوم، أرقام الحجوزات مش هتظهر في القائمة.</p>
+                    <div class="row g-2">
+                        @foreach (\App\Enums\DeskLanding::cases() as $page)
+                            @php($landingAllowed = $page->allowedBy($selected) || $locked)
+                            <div class="col-md-6">
+                                <label class="border rounded p-3 h-100 d-block mb-0 {{ $landingAllowed ? '' : 'opacity-50' }}" for="landing-{{ $page->value }}">
+                                    <span class="form-check">
+                                        <input class="form-check-input" type="radio" id="landing-{{ $page->value }}" value="{{ $page->value }}" wire:model="landing" @disabled($locked || ! $canUpdate || ! $landingAllowed)>
+                                        <span class="form-check-label fw-semibold">{{ $page->label() }}</span>
+                                    </span>
+                                    <span class="text-muted small d-block mt-1">{{ $page->hint() }}</span>
+                                </label>
+                            </div>
+                        @endforeach
+                    </div>
+                    @error('landing') <div class="text-danger small mt-2">{{ $message }}</div> @enderror
+                </div>
                 @if ($locked)
                     <div class="alert alert-info m-3 mb-0">مدير النظام يملك كل الصلاحيات، حتى لا تُقفل لوحة الموقع بالخطأ.</div>
                 @endif

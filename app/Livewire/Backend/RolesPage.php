@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Backend;
 
+use App\Enums\DeskLanding;
 use App\Enums\RoleName;
 use App\Support\Authorization\AccessCatalog;
 use App\Support\Authorization\Permissions;
@@ -20,6 +21,8 @@ class RolesPage extends Component
     public string $newRoleName = '';
 
     public string $roleName = '';
+
+    public string $landing = 'dashboard';
 
     public ?string $saved = null;
 
@@ -41,6 +44,7 @@ class RolesPage extends Component
         $role = Role::query()->with('permissions')->findOrFail($roleId);
         $this->roleId = $role->id;
         $this->roleName = $role->name;
+        $this->landing = DeskLanding::tryFrom((string) $role->landing_page)?->value ?? DeskLanding::Dashboard->value;
         $this->selected = $role->permissions->pluck('name')->all();
         $this->saved = null;
         $this->resetValidation();
@@ -127,9 +131,20 @@ class RolesPage extends Component
             $names[] = Permissions::AccessBackend;
         }
 
+        $landing = DeskLanding::tryFrom($this->landing);
+
+        if ($landing === null || ! $landing->allowedBy($names)) {
+            $this->addError('landing', 'الصفحة دي محتاجة صلاحية مش مفعّلة للدور.');
+
+            return;
+        }
+
         $role->syncPermissions($names);
+        $role->landing_page = $landing->value;
+        $role->save();
         $this->selected = $role->permissions()->pluck('name')->all();
-        $this->saved = 'تم حفظ صلاحيات الدور.';
+        $this->landing = $landing->value;
+        $this->saved = 'تم حفظ الصلاحيات وصفحة الدخول.';
     }
 
     public function createRole(): void

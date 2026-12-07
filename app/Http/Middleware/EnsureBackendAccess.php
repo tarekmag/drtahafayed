@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\DeskLanding;
 use App\Support\Authorization\Permissions;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class EnsureBackendAccess
         }
 
         if ($user?->can(Permissions::DeskAccess)) {
-            return redirect()->route('desk.home');
+            return redirect()->route(DeskLanding::for($user)->routeName());
         }
 
         abort(403);

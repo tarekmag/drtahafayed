@@ -16,17 +16,18 @@
     @livewireStyles
 </head>
 <body>
+    @php($deskHome = auth()->check() ? route(\App\Enums\DeskLanding::for(auth()->user())->routeName()) : route('desk.login'))
     <div id="layout-wrapper">
         <header id="page-topbar">
             <div class="layout-width">
                 <div class="navbar-header">
                     <div class="d-flex">
                         <div class="navbar-brand-box horizontal-logo">
-                            <a href="{{ route('desk.home') }}" class="logo logo-dark">
+                            <a href="{{ $deskHome }}" class="logo logo-dark">
                                 <span class="logo-sm"><img src="{{ asset('backendtheme/assets/images/logo-sm.png') }}" alt="" height="22"></span>
                                 <span class="logo-lg"><img src="{{ asset('backendtheme/assets/images/logo-dark.png') }}" alt="" height="17"></span>
                             </a>
-                            <a href="{{ route('desk.home') }}" class="logo logo-light">
+                            <a href="{{ $deskHome }}" class="logo logo-light">
                                 <span class="logo-sm"><img src="{{ asset('backendtheme/assets/images/logo-sm.png') }}" alt="" height="22"></span>
                                 <span class="logo-lg"><img src="{{ asset('backendtheme/assets/images/logo-light.png') }}" alt="" height="17"></span>
                             </a>
@@ -50,11 +51,11 @@
 
         <div class="app-menu navbar-menu">
             <div class="navbar-brand-box">
-                <a href="{{ route('desk.home') }}" class="logo logo-dark">
+                <a href="{{ $deskHome }}" class="logo logo-dark">
                     <span class="logo-sm"><img src="{{ asset('backendtheme/assets/images/logo-sm.png') }}" alt="" height="22"></span>
                     <span class="logo-lg"><img src="{{ asset('backendtheme/assets/images/logo-dark.png') }}" alt="" height="17"></span>
                 </a>
-                <a href="{{ route('desk.home') }}" class="logo logo-light">
+                <a href="{{ $deskHome }}" class="logo logo-light">
                     <span class="logo-sm"><img src="{{ asset('backendtheme/assets/images/logo-sm.png') }}" alt="" height="22"></span>
                     <span class="logo-lg"><img src="{{ asset('backendtheme/assets/images/logo-light.png') }}" alt="" height="17"></span>
                 </a>
@@ -68,11 +69,13 @@
                     <ul class="navbar-nav" id="navbar-nav">
                         <li class="menu-title"><span>حجوزات العيادات</span></li>
                         @auth
-                            <li class="nav-item">
-                                <a class="nav-link menu-link {{ request()->routeIs('desk.home') ? 'active' : '' }}" href="{{ route('desk.home') }}">
-                                    <i class="ri-dashboard-2-line"></i> <span>اليوم</span>
-                                </a>
-                            </li>
+                            @if (\App\Enums\DeskLanding::for(auth()->user()) === \App\Enums\DeskLanding::Dashboard)
+                                <li class="nav-item">
+                                    <a class="nav-link menu-link {{ request()->routeIs('desk.home') ? 'active' : '' }}" href="{{ route('desk.home') }}">
+                                        <i class="ri-dashboard-2-line"></i> <span>اليوم</span>
+                                    </a>
+                                </li>
+                            @endif
                             @can('bookings.view')
                                 <li class="nav-item">
                                     <a class="nav-link menu-link {{ request()->routeIs('desk.bookings') ? 'active' : '' }}" href="{{ route('desk.bookings') }}">

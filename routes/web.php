@@ -23,6 +23,7 @@ use App\Http\Controllers\Frontend\PageViewDurationController;
 use App\Http\Controllers\Frontend\RobotsController;
 use App\Http\Controllers\Frontend\ServiceController;
 use App\Http\Controllers\Frontend\SitemapController;
+use App\Http\Middleware\RedirectAwayFromDeskDashboard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -80,7 +81,7 @@ Route::prefix('desk')->name('desk.')->middleware('noindex')->group(function () {
     Route::post('logout', [DeskLoginController::class, 'logout'])->middleware('auth')->name('logout');
 
     Route::middleware(['auth', 'can:desk.access'])->group(function () {
-        Route::view('/', 'desk.dashboard')->name('home');
+        Route::view('/', 'desk.dashboard')->middleware(RedirectAwayFromDeskDashboard::class)->name('home');
         Route::view('/bookings', 'desk.bookings')->name('bookings');
         Route::view('/patients', 'desk.patients')->name('patients');
         Route::view('/queue', 'desk.queue')->middleware('can:queue.view')->name('queue');

@@ -80,11 +80,15 @@ class DeskAuthenticationTest extends TestCase
         $this->post(route('desk.login'), [
             'email' => $secretary->email,
             'password' => 'password',
-        ])->assertRedirect('/desk');
+        ])->assertRedirect(route('desk.bookings'));
+
+        $this->actingAs($secretary)
+            ->get('/desk')
+            ->assertRedirect(route('desk.bookings'));
 
         $this->actingAs($secretary)
             ->get('/backend')
-            ->assertRedirect(route('desk.home'));
+            ->assertRedirect(route('desk.bookings'));
 
         $this->actingAs($secretary)
             ->followingRedirects()
@@ -115,7 +119,7 @@ class DeskAuthenticationTest extends TestCase
 
         $this->actingAs($secretary)->get(route('desk.reports'))->assertForbidden();
         $this->actingAs($secretary)->get(route('desk.reports.export'))->assertForbidden();
-        $this->actingAs($secretary)->get(route('backend.roles.index'))->assertRedirect(route('desk.home'));
+        $this->actingAs($secretary)->get(route('backend.roles.index'))->assertRedirect(route('desk.bookings'));
     }
 
     public function test_the_default_guard_stays_web(): void
