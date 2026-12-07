@@ -5,8 +5,10 @@ namespace App\Livewire\Backend;
 use App\Enums\RoleName;
 use App\Support\Authorization\AccessCatalog;
 use App\Support\Authorization\Permissions;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolesPage extends Component
 {
@@ -16,6 +18,8 @@ class RolesPage extends Component
     public array $selected = [];
 
     public string $newRoleName = '';
+
+    public string $roleName = '';
 
     public ?string $saved = null;
 
@@ -36,8 +40,80 @@ class RolesPage extends Component
     {
         $role = Role::query()->with('permissions')->findOrFail($roleId);
         $this->roleId = $role->id;
+        $this->roleName = $role->name;
         $this->selected = $role->permissions->pluck('name')->all();
         $this->saved = null;
+        $this->resetValidation();
+    }
+
+    public function renameRole(): void
+    {
+        abort_unless(auth()->user()?->can(Permissions::RolesUpdate), 403);
+
+        $role = Role::query()->findOrFail($this->roleId);
+
+        if (! $this->allowsRoleChange($role)) {
+            return;
+        }
+
+        $this->roleName = trim($this->roleName);
+        $this->validate([
+            'roleName' => ['required', 'string', 'max:80', Rule::unique('roles', 'name')->ignore($role->id)],
+        ], [
+            'roleName.required' => 'اكتب اسم الدور.',
+            'roleName.max' => 'الاسم أطول من المسموح.',
+            'roleName.unique' => 'الاسم مستخدم لدور آخر.',
+        ]);
+
+        if (RoleName::isSystem($this->roleName)) {
+            $this->addError('roleName', 'الاسم ده محجوز لدور أساسي.');
+
+            return;
+        }
+
+        $role->update(['name' => $this->roleName]);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->saved = 'تم تعديل اسم الدور.';
+    }
+
+    public function deleteRole(): void
+    {
+        abort_unless(auth()->user()?->can(Permissions::RolesUpdate), 403);
+
+        $role = Role::query()->withCount('users')->findOrFail($this->roleId);
+
+        if (! $this->allowsRoleChange($role)) {
+            return;
+        }
+
+        if ($role->users_count > 0) {
+            $this->addError('role', 'انقل المستخدمين من هذا الدور قبل حذفه.');
+
+            return;
+        }
+
+        $role->delete();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $next = Role::query()->where('name', RoleName::Doctor->value)->first()
+            ?? Role::query()->orderBy('name')->first();
+
+        if ($next) {
+            $this->select($next->id);
+        }
+
+        $this->saved = 'تم حذف الدور.';
+    }
+
+    private function allowsRoleChange(Role $role): bool
+    {
+        if (! RoleName::isSystem($role->name)) {
+            return true;
+        }
+
+        $this->addError('role', 'الأدوار الأساسية لا يُغيّر اسمها ولا تُحذف.');
+
+        return false;
     }
 
     public function save(): void
@@ -80,15 +156,17 @@ class RolesPage extends Component
             RoleName::Secretary->value => 1,
             RoleName::Doctor->value => 2,
         ];
-        $roles = Role::query()->get()
+        $roles = Role::query()->withCount('users')->get()
             ->sortBy(fn (Role $role): array => [$order[$role->name] ?? 9, $role->name])
             ->values();
+        $current = $roles->firstWhere('id', $this->roleId);
 
         return view('livewire.backend.roles-page', [
             'roles' => $roles,
             'groups' => Permissions::groups(),
             'canUpdate' => auth()->user()?->can(Permissions::RolesUpdate) ?? false,
-            'locked' => $roles->firstWhere('id', $this->roleId)?->name === RoleName::Admin->value,
+            'locked' => $current?->name === RoleName::Admin->value,
+            'systemRole' => $current !== null && RoleName::isSystem($current->name),
         ]);
     }
 }

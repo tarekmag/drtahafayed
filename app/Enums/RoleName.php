@@ -26,6 +26,11 @@ enum RoleName: string
         };
     }
 
+    public static function isSystem(string $name): bool
+    {
+        return self::tryFrom($name) !== null;
+    }
+
     public static function labelFor(string $name): string
     {
         return self::tryFrom($name)?->label() ?? $name;

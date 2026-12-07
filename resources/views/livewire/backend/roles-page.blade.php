@@ -28,6 +28,31 @@
         </div>
         <div class="col-lg-8">
             @php($current = $roles->firstWhere('id', $roleId))
+            @if ($current && $canUpdate)
+                <div class="card mb-3">
+                    <div class="card-body">
+                        @if ($systemRole)
+                            <p class="mb-0 text-muted">هذا دور أساسي. اسمه ثابت ولا يُحذف حتى يفضل الدكتور والسكرتيرة ومدير النظام شغالين.</p>
+                        @else
+                            <form wire:submit="renameRole" class="row g-2 align-items-end">
+                                <div class="col-md-8">
+                                    <label class="form-label" for="role-name">اسم الدور</label>
+                                    <input id="role-name" class="form-control @error('roleName') is-invalid @enderror" wire:model="roleName">
+                                    @error('roleName') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="col-md-4">
+                                    <button class="btn btn-primary w-100" type="submit">حفظ الاسم</button>
+                                </div>
+                            </form>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                                <span class="text-muted small">مرتبط بـ {{ $current->users_count }} مستخدم</span>
+                                <button class="btn btn-soft-danger" type="button" wire:click="deleteRole" wire:confirm="حذف هذا الدور؟ لا يمكن التراجع.">حذف هذا الدور</button>
+                            </div>
+                            @error('role') <div class="text-danger small mt-2">{{ $message }}</div> @enderror
+                        @endif
+                    </div>
+                </div>
+            @endif
             <form class="card" wire:submit="save">
                 <div class="card-header">
                     <h5 class="card-title mb-1">صلاحيات {{ $current ? \App\Enums\RoleName::labelFor($current->name) : 'الدور' }}</h5>
