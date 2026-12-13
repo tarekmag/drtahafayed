@@ -40,7 +40,7 @@ class BookingService
                 'clinic_id' => $clinic->id,
                 'booking_date' => $day->toDateString(),
                 'source' => $source,
-                'status' => BookingStatus::New,
+                'status' => $this->initialStatus($source),
                 'notes' => $this->blankToNull($notes),
                 'created_by' => $actor?->id,
             ]);
@@ -117,6 +117,21 @@ class BookingService
         return $this->changeStatus($booking, BookingStatus::Cancelled, 'booking.cancelled', $actor);
     }
 
+    public function delete(Booking $booking, User $actor): void
+    {
+        if (! $actor->can(Permissions::BookingsDelete)) {
+            throw new AuthorizationException;
+        }
+
+        DB::transaction(function () use ($booking, $actor): void {
+            $this->audit->record($actor, 'booking.deleted', $booking, [
+                'before' => $this->snapshot($booking),
+            ]);
+
+            $booking->delete();
+        });
+    }
+
     public function markNoShow(Booking $booking, User $actor): Booking
     {
         if (! $actor->can(Permissions::BookingsUpdate)) {
@@ -146,9 +161,24 @@ class BookingService
         });
     }
 
+    private function initialStatus(BookingSource $source): BookingStatus
+    {
+        return $source === BookingSource::WalkIn
+            ? BookingStatus::Confirmed
+            : BookingStatus::New;
+    }
+
     private function assertClinicOpen(Clinic $clinic, CarbonInterface $day): void
     {
-        if (! $clinic->is_active || ! $clinic->isOpenOn($day)) {
+        if (! $clinic->is_active) {
+            throw new DeskRuleException('booking_date', 'العيادة لا تعمل في هذا اليوم.');
+        }
+
+        if (($clinic->days ?? []) === []) {
+            return;
+        }
+
+        if (! $clinic->isOpenOn($day)) {
             throw new DeskRuleException('booking_date', 'العيادة لا تعمل في هذا اليوم.');
         }
     }

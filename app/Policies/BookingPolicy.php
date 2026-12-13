@@ -33,6 +33,11 @@ class BookingPolicy
         return $user->can(Permissions::BookingsCancel);
     }
 
+    public function delete(User $user, Booking $booking): bool
+    {
+        return $user->can(Permissions::BookingsDelete);
+    }
+
     public function arrive(User $user, Booking $booking): bool
     {
         return $user->can(Permissions::QueueArrive);

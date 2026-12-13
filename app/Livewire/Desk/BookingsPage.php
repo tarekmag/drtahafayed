@@ -106,6 +106,13 @@ class BookingsPage extends Component
             'patientName' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'contactLabel' => ['required', Rule::enum(ContactLabel::class)],
+        ], [
+            'clinicId.required' => 'اختَر العيادة.',
+            'clinicId.exists' => 'العيادة المختارة غير موجودة.',
+            'bookingDate.required' => 'اختَر تاريخ الحجز.',
+            'bookingDate.date' => 'تاريخ الحجز غير صحيح.',
+            'patientName.required' => 'اسم المريض مطلوب.',
+            'source.required' => 'اختَر مصدر الحجز.',
         ]);
 
         $clinic = Clinic::query()->findOrFail($this->clinicId);
@@ -158,6 +165,22 @@ class BookingsPage extends Component
     public function markNoShow(int $bookingId, BookingService $bookings): void
     {
         $this->changeStatus($bookingId, fn (Booking $booking, User $actor) => $bookings->markNoShow($booking, $actor), 'update');
+    }
+
+    public function deleteBooking(int $bookingId, BookingService $bookings): void
+    {
+        $booking = Booking::query()->findOrFail($bookingId);
+        $this->authorize('delete', $booking);
+
+        if (! $this->runDesk(fn () => $bookings->delete($booking, auth()->user()))) {
+            return;
+        }
+
+        if ($this->editingId === $bookingId) {
+            $this->resetForm();
+        }
+
+        $this->saved = 'تم حذف الحجز.';
     }
 
     public function render(PatientService $patients)

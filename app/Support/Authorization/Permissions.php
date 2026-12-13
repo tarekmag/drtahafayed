@@ -26,6 +26,8 @@ final class Permissions
 
     public const BookingsCancel = 'bookings.cancel';
 
+    public const BookingsDelete = 'bookings.delete';
+
     public const PatientsView = 'patients.view';
 
     public const PatientsCreate = 'patients.create';
@@ -75,6 +77,7 @@ final class Permissions
             self::BookingsCreate,
             self::BookingsUpdate,
             self::BookingsCancel,
+            self::BookingsDelete,
             self::PatientsView,
             self::PatientsCreate,
             self::PatientsUpdate,
@@ -105,6 +108,7 @@ final class Permissions
             self::BookingsCreate,
             self::BookingsUpdate,
             self::BookingsCancel,
+            self::BookingsDelete,
             self::PatientsView,
             self::PatientsCreate,
             self::PatientsUpdate,
@@ -149,6 +153,7 @@ final class Permissions
                     [self::BookingsCreate, 'إضافة حجز', 'يسجّل حجزًا جديدًا من العيادة'],
                     [self::BookingsUpdate, 'تعديل الحجز', 'يغيّر بيانات حجز قائم'],
                     [self::BookingsCancel, 'إلغاء الحجز', 'يلغي الحجز أو يسجّل عدم الحضور'],
+                    [self::BookingsDelete, 'حذف الحجز', 'يحذف الحجز نهائياً من القائمة'],
                 ],
             ],
             [

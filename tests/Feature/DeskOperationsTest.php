@@ -105,6 +105,53 @@ class DeskOperationsTest extends TestCase
         $this->assertNull($booking->refresh()->active_slot);
     }
 
+    public function test_choosing_an_existing_patient_and_a_clinic_saves_the_booking(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic(['days' => []]);
+        $patient = app(PatientService::class)->create('منى', '01011112222', ContactLabel::Self, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->set('patientName', 'منى')
+            ->call('choosePatient', $patient->id)
+            ->set('clinicId', (string) $clinic->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('تم حفظ الحجز.');
+
+        $this->assertTrue($patient->bookings()->where('clinic_id', $clinic->id)->exists());
+    }
+
+    public function test_a_clinic_closed_on_the_chosen_day_does_not_save(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic(['days' => [1, 2, 3, 4]]);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->set('patientName', 'منى')
+            ->call('choosePatient', $patient->id)
+            ->set('clinicId', (string) $clinic->id)
+            ->set('bookingDate', '2026-12-13')
+            ->call('save')
+            ->assertSee('العيادة لا تعمل في هذا اليوم.');
+
+        $this->assertFalse($patient->bookings()->exists());
+    }
+
+    public function test_a_walk_in_booking_is_confirmed_when_it_is_created(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::WalkIn, null, $secretary);
+
+        $this->assertSame(BookingStatus::Confirmed, $booking->status);
+    }
+
     public function test_the_first_arrival_on_an_empty_day_receives_queue_number_one(): void
     {
         $secretary = $this->deskUser(RoleName::Secretary);
@@ -182,6 +229,45 @@ class DeskOperationsTest extends TestCase
 
         $this->expectException(DeskRuleException::class);
         $queue->move($first->refresh(), 1, QueuePriorityReason::Emergency, 'طارئ', $secretary);
+    }
+
+    public function test_the_secretary_can_delete_a_booking_without_removing_its_note(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+        $note = app(PatientNoteService::class)->create($secretary, $patient, NoteKind::Administrative, 'ملاحظة الاستقبال', $booking);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSee('حذف')
+            ->call('deleteBooking', $booking->id)
+            ->assertSee('تم حذف الحجز.');
+
+        $this->assertModelMissing($booking);
+        $this->assertNull($note->refresh()->booking_id);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'booking.deleted',
+            'subject_id' => $booking->id,
+        ]);
+    }
+
+    public function test_a_doctor_cannot_delete_a_booking(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($doctor)
+            ->test(BookingsPage::class)
+            ->assertDontSee('حذف')
+            ->call('deleteBooking', $booking->id)
+            ->assertForbidden();
+
+        $this->assertModelExists($booking);
     }
 
     public function test_a_doctor_cannot_create_a_booking_or_edit_an_administrative_note(): void
@@ -273,6 +359,13 @@ class DeskOperationsTest extends TestCase
             ->call('move', $booking->id, 1);
 
         $this->assertSame('تأخير للطفل', $booking->refresh()->priority_note);
+    }
+
+    public function test_booking_search_sits_above_the_table_and_after_the_form(): void
+    {
+        Livewire::actingAs($this->deskUser(RoleName::Secretary))
+            ->test(BookingsPage::class)
+            ->assertSeeInOrder(['حجز جديد', 'بحث', 'المريض']);
     }
 
     public function test_the_website_booking_message_is_visible_to_the_secretary_and_the_doctor(): void
