@@ -23,6 +23,7 @@ use App\Services\Desk\DeskRuleException;
 use App\Services\Desk\PatientNoteService;
 use App\Services\Desk\PatientService;
 use App\Services\Desk\QueueService;
+use App\Support\BookingInbox;
 use App\Support\Desk\CurrentClinic;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -488,11 +489,13 @@ class DeskOperationsTest extends TestCase
             VisitType::FollowUp,
         );
 
-        Mail::assertSent(NewBookingMail::class, function (NewBookingMail $mail): bool {
-            return $mail->hasTo('tahafayed40@gmail.com')
-                && $mail->hasTo('emansobhytaha@gmail.com')
-                && $mail->booking->visit_type === VisitType::FollowUp;
-        });
+        foreach (BookingInbox::addresses() as $inbox) {
+            Mail::assertSent(NewBookingMail::class, function (NewBookingMail $mail) use ($inbox): bool {
+                return $mail->hasTo($inbox)
+                    && count($mail->to) === 1
+                    && $mail->booking->visit_type === VisitType::FollowUp;
+            });
+        }
 
         app(BookingService::class)->create(
             app(PatientService::class)->create('سارة', '01099998888', ContactLabel::Self, null),
@@ -503,7 +506,7 @@ class DeskOperationsTest extends TestCase
             null,
         );
 
-        Mail::assertSent(NewBookingMail::class, 1);
+        Mail::assertSent(NewBookingMail::class, count(BookingInbox::addresses()));
     }
 
     public function test_bookings_follow_the_selected_clinic_and_visit_type(): void
@@ -583,6 +586,6 @@ class DeskOperationsTest extends TestCase
 
         $this->assertTrue($first->is($second));
         $this->assertSame(1, Booking::query()->count());
-        Mail::assertSent(NewBookingMail::class, 1);
+        Mail::assertSent(NewBookingMail::class, count(BookingInbox::addresses()));
     }
 }

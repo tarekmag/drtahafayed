@@ -253,17 +253,14 @@ class BookingService
             return;
         }
 
-        $inboxes = BookingInbox::addresses();
+        $booking->loadMissing('patient.contacts', 'clinic');
 
-        if ($inboxes === []) {
-            return;
-        }
-
-        try {
-            $booking->loadMissing('patient.contacts', 'clinic');
-            Mail::to($inboxes)->send(new NewBookingMail($booking));
-        } catch (Throwable $exception) {
-            report($exception);
+        foreach (BookingInbox::addresses() as $inbox) {
+            try {
+                Mail::to($inbox)->send(new NewBookingMail($booking));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
     }
 

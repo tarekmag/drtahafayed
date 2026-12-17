@@ -7,6 +7,7 @@ use App\Mail\ContactInquiryMail;
 use App\Models\Booking;
 use App\Models\Clinic;
 use App\Models\ClinicContact;
+use App\Support\BookingInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -56,11 +57,13 @@ class ContactFormTest extends TestCase
                 ->exists()
         );
 
-        Mail::assertSent(ContactInquiryMail::class, function (ContactInquiryMail $mail): bool {
-            return $mail->hasTo('tahafayed40@gmail.com')
-                && $mail->hasTo('emansobhytaha@gmail.com')
-                && $mail->booking->patient->name === 'Nada';
-        });
+        foreach (BookingInbox::addresses() as $inbox) {
+            Mail::assertSent(ContactInquiryMail::class, function (ContactInquiryMail $mail) use ($inbox): bool {
+                return $mail->hasTo($inbox)
+                    && count($mail->to) === 1
+                    && $mail->booking->patient->name === 'Nada';
+            });
+        }
     }
 
     public function test_incomplete_booking_request_does_not_send_a_lead_event(): void

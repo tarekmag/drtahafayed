@@ -99,10 +99,13 @@ class ContactForm extends Component
         }
 
         $booking->load('patient.contacts', 'clinic');
-        $inboxes = BookingInbox::addresses();
 
-        if ($inboxes !== []) {
-            Mail::to($inboxes)->send(new ContactInquiryMail($booking));
+        foreach (BookingInbox::addresses() as $inbox) {
+            try {
+                Mail::to($inbox)->send(new ContactInquiryMail($booking));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         $this->reset('name', 'phone', 'clinicId', 'bookingDate', 'service', 'message');
