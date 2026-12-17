@@ -124,6 +124,7 @@
                 </span>
                 <span class="patient-row-side">
                     <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
+                    <span class="patient-row-status is-{{ $booking->status->value }}">{{ $booking->status->label() }}</span>
                     <i class="ri-arrow-down-s-line patient-row-chevron"></i>
                 </span>
             </button>

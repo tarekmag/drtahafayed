@@ -242,17 +242,61 @@ button.patient-row-toggle:focus {
     margin-inline-start: auto;
 }
 
-.patient-row-type {
+.patient-row-type,
+.patient-row-status {
     display: inline-flex;
     align-items: center;
     padding: .28rem .75rem;
     border-radius: 999px;
-    background: #e5f3ee;
-    color: #1f6b56;
     font-size: .8rem;
     font-weight: 700;
     line-height: 1.2;
     white-space: nowrap;
+}
+
+.patient-row-type {
+    background: #e5f3ee;
+    color: #1f6b56;
+}
+
+.patient-row-status {
+    background: #eef1f0;
+    color: #3d4a46;
+}
+
+.patient-row-status.is-new {
+    background: #eef2f4;
+    color: #3e5560;
+}
+
+.patient-row-status.is-confirmed {
+    background: #e5f3ee;
+    color: #1f6b56;
+}
+
+.patient-row-status.is-arrived {
+    background: #f8f1e4;
+    color: #7a5a28;
+}
+
+.patient-row-status.is-in_consultation {
+    background: #e7eef8;
+    color: #2d4f78;
+}
+
+.patient-row-status.is-completed {
+    background: #e7f0ea;
+    color: #2a5a42;
+}
+
+.patient-row-status.is-cancelled {
+    background: #f8ecec;
+    color: #8a4545;
+}
+
+.patient-row-status.is-no_show {
+    background: #f3efe8;
+    color: #6a5e50;
 }
 
 .patient-row-chevron {

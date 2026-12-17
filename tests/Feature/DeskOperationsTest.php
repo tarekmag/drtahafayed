@@ -430,7 +430,8 @@ class DeskOperationsTest extends TestCase
             ->call('save')
             ->assertHasNoErrors()
             ->assertSee('تم حفظ الحجز.')
-            ->assertDontSee('تأكيد إنشاء مريض جديد');
+            ->assertDontSee('تأكيد إنشاء مريض جديد')
+            ->assertSeeHtmlInOrder(['كمال', 'عملية', 'جديد']);
 
         $this->assertDatabaseHas('patients', ['name' => 'كمال']);
         $this->assertDatabaseHas('bookings', ['visit_type' => VisitType::Surgery->value]);
