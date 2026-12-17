@@ -14,11 +14,12 @@
     @error('status') <div class="alert alert-danger">{{ $message }}</div> @enderror
     @error('sort_order') <div class="alert alert-danger">{{ $message }}</div> @enderror
     @foreach ($bookings as $booking)
-        <article class="card patient-row" wire:key="queue-{{ $booking->id }}">
+        <article class="card patient-row {{ $openId === $booking->id ? 'is-open' : '' }}" wire:key="queue-{{ $booking->id }}">
             <button class="patient-row-toggle" type="button" wire:click="toggle({{ $booking->id }})">
                 <span class="patient-row-number">{{ $booking->queue_number ?? '—' }}</span>
                 <span class="patient-row-name">{{ $booking->patient->name }}</span>
-                <span class="badge bg-primary-subtle text-primary">{{ $booking->visit_type->label() }}</span>
+                <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
+                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
             </button>
             @if ($openId === $booking->id)
                 <div class="patient-row-body">

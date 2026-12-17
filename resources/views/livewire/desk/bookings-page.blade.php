@@ -106,10 +106,11 @@
                 fn ($phone) => ($sharedContacts[$phone] ?? collect())->where('patient_id', '!=', $booking->patient_id)
             );
         @endphp
-        <article class="card patient-row" wire:key="booking-{{ $booking->id }}">
+        <article class="card patient-row {{ $openId === $booking->id ? 'is-open' : '' }}" wire:key="booking-{{ $booking->id }}">
             <button class="patient-row-toggle" type="button" wire:click="toggle({{ $booking->id }})">
                 <span class="patient-row-name">{{ $booking->patient->name }}</span>
-                <span class="badge bg-primary-subtle text-primary">{{ $booking->visit_type->label() }}</span>
+                <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
+                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
             </button>
             @if ($openId === $booking->id)
                 <div class="patient-row-body">

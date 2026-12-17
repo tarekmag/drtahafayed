@@ -6,9 +6,10 @@
         </div>
     </div>
     @foreach ($results as $result)
-        <article class="card patient-row" wire:key="patient-{{ $result->id }}">
+        <article class="card patient-row {{ $patient && $patient->id === $result->id ? 'is-open' : '' }}" wire:key="patient-{{ $result->id }}">
             <button class="patient-row-toggle" type="button" wire:click="choose({{ $result->id }})">
                 <span class="patient-row-name">{{ $result->name }}</span>
+                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
             </button>
             @if ($patient && $patient->id === $result->id)
                 <div class="patient-row-body">
