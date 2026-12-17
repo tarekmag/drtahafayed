@@ -3,135 +3,80 @@
 namespace App\Livewire\Desk;
 
 use App\Enums\BookingStatus;
-use App\Enums\NoteKind;
 use App\Models\Booking;
-use App\Models\Clinic;
-use App\Models\Patient;
+use App\Services\Desk\BookingService;
 use App\Services\Desk\ConsultationService;
-use App\Services\Desk\PatientNoteService;
 use App\Support\Authorization\Permissions;
+use App\Support\Desk\CurrentClinic;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class DoctorScreen extends Component
 {
-    use ReordersQueue;
     use RunsDeskRules;
-
-    #[Url]
-    public string $clinicId = '';
 
     #[Url]
     public string $date = '';
 
-    public ?int $patientId = null;
-
-    public string $noteBody = '';
-
-    public string $noteReason = '';
-
-    public ?int $editingNoteId = null;
+    public ?int $openId = null;
 
     public function mount(): void
     {
         abort_unless(auth()->user()->can(Permissions::QueueView), 403);
+
         if ($this->date === '') {
             $this->date = today()->toDateString();
         }
-        if ($this->clinicId === '') {
-            $this->clinicId = (string) Clinic::query()->where('is_active', true)->orderBy('sort')->value('id');
-        }
     }
 
-    public function start(int $bookingId, ConsultationService $consultations): void
+    public function toggle(int $bookingId): void
     {
         $booking = Booking::query()->findOrFail($bookingId);
-        $this->authorize('startConsultation', $booking);
-        $this->runDesk(fn () => $consultations->start($booking, auth()->user()));
+        $this->authorize('view', $booking);
+        $this->openId = $this->openId === $bookingId ? null : $bookingId;
     }
 
     public function complete(int $bookingId, ConsultationService $consultations): void
     {
         $booking = Booking::query()->findOrFail($bookingId);
         $this->authorize('completeConsultation', $booking);
-        $this->runDesk(fn () => $consultations->complete($booking, auth()->user()));
-    }
+        $saved = $this->runDesk(fn () => $consultations->complete($booking, auth()->user()));
 
-    public function openPatient(int $patientId): void
-    {
-        $patient = Patient::query()->findOrFail($patientId);
-        $this->authorize('view', $patient);
-        $this->patientId = $patient->id;
-        $this->reset('noteBody', 'noteReason', 'editingNoteId');
-    }
-
-    public function saveNote(PatientNoteService $notes): void
-    {
-        $patient = Patient::query()->findOrFail($this->patientId);
-        $actor = auth()->user();
-
-        $saved = $this->runDesk(function () use ($notes, $patient, $actor): void {
-            if ($this->editingNoteId) {
-                $note = $patient->notes()->where('kind', NoteKind::Clinical)->findOrFail($this->editingNoteId);
-                $this->authorize('update', $note);
-                $notes->update($actor, $note, $this->noteBody, $this->noteReason);
-            } else {
-                abort_unless($actor->can(Permissions::NotesClinicalManage), 403);
-                $notes->create($actor, $patient, NoteKind::Clinical, $this->noteBody);
-            }
-        });
-
-        if ($saved) {
-            $this->reset('noteBody', 'noteReason', 'editingNoteId');
+        if ($saved && $this->openId === $bookingId) {
+            $this->openId = null;
         }
     }
 
-    public function editNote(int $noteId): void
+    public function cancel(int $bookingId, BookingService $bookings): void
     {
-        $note = Patient::query()->findOrFail($this->patientId)->notes()->where('kind', NoteKind::Clinical)->findOrFail($noteId);
-        $this->authorize('update', $note);
-        $this->editingNoteId = $note->id;
-        $this->noteBody = $note->body;
+        $booking = Booking::query()->findOrFail($bookingId);
+        $this->authorize('cancel', $booking);
+        $saved = $this->runDesk(fn () => $bookings->cancel($booking, auth()->user()));
+
+        if ($saved && $this->openId === $bookingId) {
+            $this->openId = null;
+        }
     }
 
-    public function render(PatientNoteService $notes)
+    public function render()
     {
-        $bookings = $this->clinicId === ''
+        $clinicId = CurrentClinic::id();
+        $bookings = $clinicId === null
             ? collect()
             : Booking::query()
                 ->with('patient')
-                ->where('clinic_id', $this->clinicId)
+                ->where('clinic_id', $clinicId)
                 ->whereDate('booking_date', $this->date)
                 ->whereIn('status', [
                     BookingStatus::Arrived,
                     BookingStatus::InConsultation,
-                    BookingStatus::Completed,
                 ])
-                ->orderByRaw('sort_order is null')
-                ->orderBy('sort_order')
+                ->orderBy('arrived_at')
+                ->orderBy('queue_number')
                 ->get();
 
-        $current = $bookings->firstWhere('status', BookingStatus::InConsultation);
-        $waiting = $bookings->where('status', BookingStatus::Arrived)->values();
-        $patient = $this->patientId ? Patient::query()->find($this->patientId) : null;
-        $openVisit = $patient
-            ? ($bookings->first(fn (Booking $booking): bool => $booking->patient_id === $patient->id && $booking->status === BookingStatus::InConsultation)
-                ?? $bookings->firstWhere('patient_id', $patient->id))
-            : null;
-
         return view('livewire.desk.doctor-screen', [
-            'clinics' => Clinic::query()->where('is_active', true)->orderBy('sort')->get(),
-            'current' => $current,
-            'next' => $waiting->first(),
-            'waiting' => $waiting,
-            'patient' => $patient,
-            'openVisit' => $openVisit,
-            'clinicalNotes' => $patient && auth()->user()->can(Permissions::NotesClinicalView)
-                ? $notes->clinicalNotes(auth()->user(), $patient)
-                : collect(),
-            'administrativeNotes' => $patient && auth()->user()->can(Permissions::NotesAdministrativeView)
-                ? $notes->administrativeNotes(auth()->user(), $patient)
-                : collect(),
+            'bookings' => $bookings,
         ]);
     }
 }

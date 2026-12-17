@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\VisitType;
 use App\Http\Controllers\Backend\ArticleController as BackendArticleController;
 use App\Http\Controllers\Backend\ClinicController;
 use App\Http\Controllers\Backend\ContactDataController;
@@ -82,7 +83,14 @@ Route::prefix('desk')->name('desk.')->middleware('noindex')->group(function () {
 
     Route::middleware(['auth', 'can:desk.access'])->group(function () {
         Route::view('/', 'desk.dashboard')->middleware(RedirectAwayFromDeskDashboard::class)->name('home');
-        Route::view('/bookings', 'desk.bookings')->name('bookings');
+        Route::get('/bookings/{type?}', function (?string $type = null) {
+            abort_if($type !== null && VisitType::tryFrom($type) === null, 404);
+
+            return view('desk.bookings', [
+                'type' => $type,
+                'heading' => $type === null ? 'الحجوزات' : VisitType::from($type)->heading(),
+            ]);
+        })->name('bookings');
         Route::view('/patients', 'desk.patients')->name('patients');
         Route::view('/queue', 'desk.queue')->middleware('can:queue.view')->name('queue');
         Route::view('/doctor', 'desk.doctor')->middleware('can:queue.view')->name('doctor');

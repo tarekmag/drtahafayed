@@ -2,32 +2,33 @@
 
 namespace App\Services\Desk;
 
-use App\Enums\BookingStatus;
+use App\Enums\VisitType;
 use App\Models\Booking;
-use App\Models\Clinic;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 class MetricsReader
 {
-    public function forRange(CarbonInterface|string $from, CarbonInterface|string $to): DashboardMetrics
+    public function forRange(CarbonInterface|string $from, CarbonInterface|string $to, ?int $clinicId): DashboardMetrics
     {
         $start = Carbon::parse($from)->startOfDay();
         $end = Carbon::parse($to)->startOfDay();
         $today = today();
         $tomorrow = today()->addDay();
 
-        $range = Booking::query()->whereBetween('booking_date', [$start->toDateString(), $end->toDateString()]);
+        $scoped = Booking::query()->when(
+            $clinicId !== null,
+            fn ($query) => $query->where('clinic_id', $clinicId),
+            fn ($query) => $query->whereRaw('1 = 0'),
+        );
 
-        $byClinic = Clinic::query()
-            ->where('is_active', true)
-            ->orderBy('sort')
-            ->get()
-            ->map(fn (Clinic $clinic): array => [
-                'name' => $clinic->localizedName('ar'),
-                'total' => (clone $range)->where('clinic_id', $clinic->id)->count(),
-            ])
-            ->all();
+        $range = (clone $scoped)->whereBetween('booking_date', [$start->toDateString(), $end->toDateString()]);
+
+        $byType = [];
+
+        foreach (VisitType::cases() as $type) {
+            $byType[$type->value] = (clone $range)->where('visit_type', $type->value)->count();
+        }
 
         $bySource = (clone $range)
             ->selectRaw('source, COUNT(*) as total')
@@ -37,13 +38,10 @@ class MetricsReader
             ->all();
 
         return new DashboardMetrics(
-            today: Booking::query()->whereDate('booking_date', $today)->count(),
-            tomorrow: Booking::query()->whereDate('booking_date', $tomorrow)->count(),
+            today: (clone $scoped)->whereDate('booking_date', $today)->count(),
+            tomorrow: (clone $scoped)->whereDate('booking_date', $tomorrow)->count(),
             rangeTotal: (clone $range)->count(),
-            confirmed: (clone $range)->where('status', BookingStatus::Confirmed)->count(),
-            cancelled: (clone $range)->where('status', BookingStatus::Cancelled)->count(),
-            unconfirmed: (clone $range)->where('status', BookingStatus::New)->count(),
-            byClinic: $byClinic,
+            byType: $byType,
             bySource: $bySource,
         );
     }

@@ -30,7 +30,7 @@ class BookingPolicy
 
     public function cancel(User $user, Booking $booking): bool
     {
-        return $user->can(Permissions::BookingsCancel);
+        return $user->can(Permissions::BookingsCancel) || $user->can(Permissions::ConsultationComplete);
     }
 
     public function delete(User $user, Booking $booking): bool

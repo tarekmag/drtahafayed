@@ -1,72 +1,63 @@
 <div class="vstack gap-3">
     <div class="card">
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label">من</label>
-                    <input class="form-control" type="date" wire:model.live="from">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">إلى</label>
-                    <input class="form-control" type="date" wire:model.live="to">
-                </div>
+        <div class="card-body vstack gap-3">
+            <div>
+                <label class="form-label">من</label>
+                <input class="form-control" type="date" wire:model.live="from">
+            </div>
+            <div>
+                <label class="form-label">إلى</label>
+                <input class="form-control" type="date" wire:model.live="to">
             </div>
         </div>
     </div>
-    <div class="row g-3">
+    <div class="vstack gap-3">
         @foreach ([
-            ['حجوزات اليوم', $metrics->today, 'ri-calendar-check-fill', 'today'],
-            ['حجوزات الغد', $metrics->tomorrow, 'ri-calendar-event-fill', 'tomorrow'],
-            ['خلال الفترة', $metrics->rangeTotal, 'ri-bar-chart-box-fill', 'range'],
-            ['غير مؤكد', $metrics->unconfirmed, 'ri-time-fill', 'pending'],
-            ['مؤكد', $metrics->confirmed, 'ri-checkbox-circle-fill', 'confirmed'],
-            ['ملغي', $metrics->cancelled, 'ri-close-circle-fill', 'cancelled'],
-        ] as [$label, $value, $icon, $tone])
-            <div class="col-xl-2 col-md-4">
-                <div class="card card-animate desk-stat">
-                    <div class="card-body">
-                        <div class="d-flex align-items-center">
-                            <div class="flex-grow-1">
-                                <p class="desk-stat-label">{{ $label }}</p>
-                            </div>
-                            <span class="desk-stat-icon desk-tone-{{ $tone }}">
-                                <i class="{{ $icon }}"></i>
-                            </span>
+            ['حجوزات اليوم', $metrics->today, 'ri-calendar-check-fill', 'today', route('desk.bookings', ['date' => today()->toDateString()])],
+            ['حجوزات الغد', $metrics->tomorrow, 'ri-calendar-event-fill', 'tomorrow', route('desk.bookings', ['date' => today()->addDay()->toDateString()])],
+            ['خلال الفترة', $metrics->rangeTotal, 'ri-bar-chart-box-fill', 'range', route('desk.reports', ['from' => $from, 'to' => $to])],
+        ] as [$label, $value, $icon, $tone, $href])
+            <a class="card card-animate desk-stat text-reset" href="{{ $href }}">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="desk-stat-label">{{ $label }}</p>
                         </div>
-                        <h4 class="desk-stat-value">{{ $value }}</h4>
+                        <span class="desk-stat-icon desk-tone-{{ $tone }}">
+                            <i class="{{ $icon }}"></i>
+                        </span>
                     </div>
+                    <h4 class="desk-stat-value">{{ $value }}</h4>
                 </div>
-            </div>
+            </a>
+        @endforeach
+        @foreach (\App\Enums\VisitType::cases() as $type)
+            <a class="card card-animate desk-stat text-reset" href="{{ route('desk.bookings', ['type' => $type->value]) }}">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <p class="desk-stat-label">{{ $type->heading() }}</p>
+                        </div>
+                        <span class="desk-stat-icon desk-tone-today">
+                            <i class="ri-arrow-left-s-line"></i>
+                        </span>
+                    </div>
+                    <h4 class="desk-stat-value">{{ $metrics->byType[$type->value] ?? 0 }}</h4>
+                </div>
+            </a>
         @endforeach
     </div>
-    <div class="row g-3">
-        <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header"><h5 class="card-title mb-0">لكل عيادة</h5></div>
-                <div class="card-body">
-                    @foreach ($metrics->byClinic as $row)
-                        <div class="d-flex justify-content-between border-bottom py-2">
-                            <span>{{ $row['name'] }}</span>
-                            <span class="fw-semibold">{{ $row['total'] }}</span>
-                        </div>
-                    @endforeach
+    <div class="card">
+        <div class="card-header"><h5 class="card-title mb-0">حسب المصدر</h5></div>
+        <div class="card-body">
+            @forelse ($metrics->bySource as $source => $total)
+                <div class="d-flex justify-content-between border-bottom py-2">
+                    <span>{{ \App\Enums\BookingSource::tryFrom((string) $source)?->label() ?? $source }}</span>
+                    <span class="fw-semibold">{{ $total }}</span>
                 </div>
-            </div>
-        </div>
-        <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header"><h5 class="card-title mb-0">حسب المصدر</h5></div>
-                <div class="card-body">
-                    @forelse ($metrics->bySource as $source => $total)
-                        <div class="d-flex justify-content-between border-bottom py-2">
-                            <span>{{ \App\Enums\BookingSource::tryFrom((string) $source)?->label() ?? $source }}</span>
-                            <span class="fw-semibold">{{ $total }}</span>
-                        </div>
-                    @empty
-                        <p class="text-muted mb-0">لا توجد حجوزات في الفترة.</p>
-                    @endforelse
-                </div>
-            </div>
+            @empty
+                <p class="text-muted mb-0">لا توجد حجوزات في الفترة.</p>
+            @endforelse
         </div>
     </div>
 </div>

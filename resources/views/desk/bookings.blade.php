@@ -1,7 +1,7 @@
 @extends('layouts.desk')
 
-@section('title', 'الحجوزات')
+@section('title', $heading)
 
 @section('content')
-    <livewire:desk.bookings-page />
+    <livewire:desk.bookings-page :type="$type" />
 @endsection

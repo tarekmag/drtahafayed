@@ -64,8 +64,8 @@ class ConsultationService
         return DB::transaction(function () use ($booking, $actor): Booking {
             $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
 
-            if ($booking->status !== BookingStatus::InConsultation) {
-                throw new DeskRuleException('status', 'إنهاء الكشف متاح للمريض الموجود داخل الكشف.');
+            if (! in_array($booking->status, [BookingStatus::Arrived, BookingStatus::InConsultation], true)) {
+                throw new DeskRuleException('status', 'إنهاء الكشف متاح للمريض المنتظر.');
             }
 
             $booking->status = BookingStatus::Completed;

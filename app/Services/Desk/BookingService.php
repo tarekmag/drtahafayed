@@ -4,6 +4,8 @@ namespace App\Services\Desk;
 
 use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
+use App\Enums\VisitType;
+use App\Mail\NewBookingMail;
 use App\Models\Booking;
 use App\Models\Clinic;
 use App\Models\Patient;
@@ -13,6 +15,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class BookingService
 {
@@ -25,6 +29,7 @@ class BookingService
         BookingSource $source,
         ?string $notes,
         ?User $actor,
+        VisitType $visitType = VisitType::Examination,
     ): Booking {
         if ($actor !== null && ! $actor->can(Permissions::BookingsCreate)) {
             throw new AuthorizationException;
@@ -34,12 +39,13 @@ class BookingService
         $this->assertClinicOpen($clinic, $day);
         $this->assertNoActiveDuplicate($patient, $clinic, $day);
 
-        return DB::transaction(function () use ($patient, $clinic, $day, $source, $notes, $actor): Booking {
+        $booking = DB::transaction(function () use ($patient, $clinic, $day, $source, $notes, $actor, $visitType): Booking {
             $booking = Booking::query()->create([
                 'patient_id' => $patient->id,
                 'clinic_id' => $clinic->id,
                 'booking_date' => $day->toDateString(),
                 'source' => $source,
+                'visit_type' => $visitType,
                 'status' => $this->initialStatus($source),
                 'notes' => $this->blankToNull($notes),
                 'created_by' => $actor?->id,
@@ -51,6 +57,10 @@ class BookingService
 
             return $booking;
         });
+
+        $this->notifyDesk($booking);
+
+        return $booking;
     }
 
     public function update(
@@ -106,11 +116,11 @@ class BookingService
 
     public function cancel(Booking $booking, User $actor): Booking
     {
-        if (! $actor->can(Permissions::BookingsCancel)) {
+        if (! $actor->can(Permissions::BookingsCancel) && ! $actor->can(Permissions::ConsultationComplete)) {
             throw new AuthorizationException;
         }
 
-        if (! in_array($booking->status, [BookingStatus::New, BookingStatus::Confirmed, BookingStatus::Arrived], true)) {
+        if (! in_array($booking->status, [BookingStatus::New, BookingStatus::Confirmed, BookingStatus::Arrived, BookingStatus::InConsultation], true)) {
             throw new DeskRuleException('status', 'لا يمكن إلغاء هذا الحجز.');
         }
 
@@ -208,11 +218,32 @@ class BookingService
             'clinic_id' => $booking->clinic_id,
             'booking_date' => $booking->booking_date?->toDateString(),
             'source' => $booking->source?->value,
+            'visit_type' => $booking->visit_type?->value,
             'status' => $booking->status?->value,
             'notes' => $booking->notes,
             'queue_number' => $booking->queue_number,
             'sort_order' => $booking->sort_order,
         ];
+    }
+
+    private function notifyDesk(Booking $booking): void
+    {
+        if ($booking->created_by === null) {
+            return;
+        }
+
+        $inbox = trim((string) config('clinic.email'));
+
+        if ($inbox === '') {
+            return;
+        }
+
+        try {
+            $booking->loadMissing('patient.contacts', 'clinic');
+            Mail::to($inbox)->send(new NewBookingMail($booking));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function blankToNull(?string $value): ?string

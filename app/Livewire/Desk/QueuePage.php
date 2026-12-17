@@ -4,9 +4,9 @@ namespace App\Livewire\Desk;
 
 use App\Enums\BookingStatus;
 use App\Models\Booking;
-use App\Models\Clinic;
 use App\Services\Desk\QueueService;
 use App\Support\Authorization\Permissions;
+use App\Support\Desk\CurrentClinic;
 use Livewire\Component;
 
 class QueuePage extends Component
@@ -14,15 +14,21 @@ class QueuePage extends Component
     use ReordersQueue;
     use RunsDeskRules;
 
-    public string $clinicId = '';
-
     public string $date = '';
+
+    public ?int $openId = null;
 
     public function mount(): void
     {
         abort_unless(auth()->user()->can(Permissions::QueueView), 403);
         $this->date = today()->toDateString();
-        $this->clinicId = (string) Clinic::query()->where('is_active', true)->orderBy('sort')->value('id');
+    }
+
+    public function toggle(int $bookingId): void
+    {
+        $booking = Booking::query()->findOrFail($bookingId);
+        $this->authorize('view', $booking);
+        $this->openId = $this->openId === $bookingId ? null : $bookingId;
     }
 
     public function arrive(int $bookingId, QueueService $queue): void
@@ -34,11 +40,12 @@ class QueuePage extends Component
 
     public function render()
     {
-        $bookings = $this->clinicId === ''
+        $clinicId = CurrentClinic::id();
+        $bookings = $clinicId === null
             ? collect()
             : Booking::query()
                 ->with('patient.contacts')
-                ->where('clinic_id', $this->clinicId)
+                ->where('clinic_id', $clinicId)
                 ->whereDate('booking_date', $this->date)
                 ->orderByRaw('sort_order is null')
                 ->orderBy('sort_order')
@@ -46,7 +53,6 @@ class QueuePage extends Component
                 ->get();
 
         return view('livewire.desk.queue-page', [
-            'clinics' => Clinic::query()->where('is_active', true)->orderBy('sort')->get(),
             'bookings' => $bookings,
             'waiting' => $bookings->where('status', BookingStatus::Arrived)->values(),
         ]);

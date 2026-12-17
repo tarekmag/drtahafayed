@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
+use App\Enums\VisitType;
 use App\Models\Booking;
 use App\Models\Clinic;
 use App\Models\Patient;
@@ -36,6 +37,7 @@ class BookingFactory extends Factory
             ])->id,
             'booking_date' => today()->toDateString(),
             'source' => BookingSource::Phone,
+            'visit_type' => VisitType::Examination,
             'status' => BookingStatus::New,
         ];
     }

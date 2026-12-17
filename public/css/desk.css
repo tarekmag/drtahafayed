@@ -86,3 +86,70 @@
     margin-top: 1rem;
     padding-top: 1rem;
 }
+
+.desk-clinic-switcher {
+    min-width: 10rem;
+    max-width: 16rem;
+}
+
+.patient-row-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    text-align: right;
+    background: transparent;
+    border: 0;
+    padding: .9rem 1rem;
+    font-size: 1.05rem;
+    font-weight: 650;
+    color: inherit;
+}
+
+.patient-row-name {
+    flex: 1;
+}
+
+.patient-row-number {
+    min-width: 1.5rem;
+    color: #1f6b56;
+}
+
+.patient-row-body {
+    display: grid;
+    gap: .75rem;
+    padding: 0 1rem 1rem;
+}
+
+.patient-row-actions {
+    display: grid;
+    gap: .5rem;
+}
+
+.desk-stat {
+    text-decoration: none;
+}
+
+@media (max-width: 767.98px) {
+    body,
+    #layout-wrapper,
+    .main-content,
+    .page-content {
+        overflow-x: hidden;
+    }
+
+    .desk-clinic-switcher {
+        min-width: 0;
+        max-width: none;
+        width: 9.5rem;
+    }
+
+    .patient-row-actions .btn,
+    .patient-row-body .btn {
+        width: 100%;
+    }
+
+    .footer {
+        display: none;
+    }
+}

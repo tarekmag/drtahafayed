@@ -112,16 +112,21 @@ class PatientsPage extends Component
         $this->runDesk(fn () => $notes->delete(auth()->user(), $note, $this->noteReason));
     }
 
-    public function render(PatientService $patients, PatientNoteService $notes)
+    public function render(PatientService $patients)
     {
         $patient = $this->patientId
             ? Patient::query()->with(['contacts', 'bookings.clinic'])->find($this->patientId)
             : null;
 
+        $results = $this->search === '' ? collect() : $patients->search($this->search);
+
+        if ($patient !== null && $results->doesntContain(fn (Patient $result): bool => $result->id === $patient->id)) {
+            $results->prepend($patient);
+        }
+
         return view('livewire.desk.patients-page', [
-            'results' => $this->search === '' ? collect() : $patients->search($this->search),
+            'results' => $results,
             'patient' => $patient,
-            'notes' => $patient ? $notes->administrativeNotes(auth()->user(), $patient) : collect(),
             'labels' => ContactLabel::cases(),
         ]);
     }

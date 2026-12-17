@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Enums\QueuePriorityReason;
+use App\Enums\VisitType;
 use App\Support\ArabicDuration;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'clinic_id',
     'booking_date',
     'source',
+    'visit_type',
     'status',
     'notes',
     'created_by',
@@ -94,6 +96,7 @@ class Booking extends Model
         return [
             'booking_date' => 'date',
             'source' => BookingSource::class,
+            'visit_type' => VisitType::class,
             'status' => BookingStatus::class,
             'arrived_at' => 'datetime',
             'queue_number' => 'integer',

@@ -35,7 +35,7 @@ class BookingsExport implements FromQuery, WithHeadings, WithMapping
      */
     public function headings(): array
     {
-        return ['رقم', 'المريض', 'الموبايل', 'العيادة', 'التاريخ', 'المصدر', 'الحالة', 'رقم الدور', 'ملاحظات'];
+        return ['رقم', 'المريض', 'الموبايل', 'العيادة', 'التاريخ', 'النوع', 'المصدر', 'الحالة', 'رقم الدور', 'ملاحظات'];
     }
 
     /**
@@ -50,6 +50,7 @@ class BookingsExport implements FromQuery, WithHeadings, WithMapping
             $booking->patient->contacts->pluck('phone')->filter()->join('، '),
             $booking->clinic->localizedName('ar'),
             $booking->booking_date->toDateString(),
+            $booking->visit_type?->label(),
             $booking->source->label(),
             $booking->status->label(),
             $booking->queue_number,

@@ -3,7 +3,7 @@
     <form class="vstack gap-3" wire:submit="save">
         <div>
             <label class="form-label">صورة أو ملف، مثل الروشتة</label>
-            <input class="form-control" type="file" wire:model="upload" accept="image/jpeg,image/png,image/webp,application/pdf">
+            <input class="form-control" type="file" wire:model="upload" accept="image/jpeg,image/png,image/webp,application/pdf" data-compress-image>
         </div>
         <div class="text-muted" wire:loading wire:target="upload">جاري تجهيز الملف…</div>
         @error('upload') <div class="text-danger">{{ $message }}</div> @enderror

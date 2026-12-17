@@ -1,7 +1,7 @@
 @can('queue.reorder')
     @if ($booking->status === \App\Enums\BookingStatus::Arrived)
-        <div class="row g-2 mt-2">
-            <div class="col-md-4">
+        <div class="vstack gap-2">
+            <div>
                 <label class="form-label">سبب تغيير هذا الدور</label>
                 <select class="form-select" wire:model="reasons.{{ $booking->id }}">
                     @foreach (\App\Enums\QueuePriorityReason::cases() as $item)
@@ -9,11 +9,11 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-5">
+            <div>
                 <label class="form-label">ملاحظة لهذا المريض</label>
                 <input class="form-control" wire:model="notes.{{ $booking->id }}" placeholder="سبب التقديم أو التأخير">
             </div>
-            <div class="col-md-3 d-flex align-items-end gap-2">
+            <div class="patient-row-actions">
                 <button class="btn btn-soft-secondary" type="button" wire:click="move({{ $booking->id }}, -1)">تقديم</button>
                 <button class="btn btn-soft-secondary" type="button" wire:click="move({{ $booking->id }}, 1)">تأخير</button>
             </div>

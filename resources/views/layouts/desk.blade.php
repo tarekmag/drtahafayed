@@ -37,7 +37,10 @@
                         </button>
                     </div>
                     @auth
-                        <div class="d-flex align-items-center">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="desk-clinic-switcher">
+                                <livewire:desk.clinic-switcher />
+                            </div>
                             <span class="text-muted d-none d-md-inline">{{ auth()->user()->name }}</span>
                             <form method="POST" action="{{ route('desk.logout') }}" class="ms-2">
                                 @csrf
@@ -77,11 +80,13 @@
                                 </li>
                             @endif
                             @can('bookings.view')
-                                <li class="nav-item">
-                                    <a class="nav-link menu-link {{ request()->routeIs('desk.bookings') ? 'active' : '' }}" href="{{ route('desk.bookings') }}">
-                                        <i class="ri-calendar-check-line"></i> <span>الحجوزات</span>
-                                    </a>
-                                </li>
+                                @foreach (\App\Enums\VisitType::cases() as $type)
+                                    <li class="nav-item">
+                                        <a class="nav-link menu-link {{ request()->routeIs('desk.bookings') && request()->route('type') === $type->value ? 'active' : '' }}" href="{{ route('desk.bookings', ['type' => $type->value]) }}">
+                                            <i class="ri-calendar-check-line"></i> <span>{{ $type->heading() }}</span>
+                                        </a>
+                                    </li>
+                                @endforeach
                             @endcan
                             @can('patients.view')
                                 <li class="nav-item">
@@ -152,6 +157,132 @@
     <script src="{{ asset('backendtheme/assets/libs/feather-icons/feather.min.js') }}"></script>
     <script src="{{ asset('backendtheme/assets/js/plugins.js') }}"></script>
     <script src="{{ asset('backendtheme/assets/js/app.js') }}"></script>
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('bookingDraft', (type) => ({
+                key: 'desk-booking-draft-' + type,
+                restore() {
+                    let data = null;
+
+                    try {
+                        data = JSON.parse(localStorage.getItem(this.key) || 'null');
+                    } catch (error) {
+                        data = null;
+                    }
+
+                    if (! data || typeof data !== 'object') {
+                        return;
+                    }
+
+                    const fields = ['patientName', 'phone', 'bookingDate', 'source', 'notes'];
+
+                    fields.forEach((field) => {
+                        if (typeof data[field] === 'string' && data[field] !== '') {
+                            this.$wire.set(field, data[field]);
+                        }
+                    });
+                },
+                persist() {
+                    localStorage.setItem(this.key, JSON.stringify({
+                        patientName: this.$wire.get('patientName') || '',
+                        phone: this.$wire.get('phone') || '',
+                        bookingDate: this.$wire.get('bookingDate') || '',
+                        source: this.$wire.get('source') || '',
+                        notes: this.$wire.get('notes') || '',
+                    }));
+                },
+                clear() {
+                    localStorage.removeItem(this.key);
+                },
+            }));
+        });
+
+        document.addEventListener('change', async (event) => {
+            const input = event.target;
+
+            if (! (input instanceof HTMLInputElement) || input.type !== 'file' || ! input.hasAttribute('data-compress-image')) {
+                return;
+            }
+
+            if (input.dataset.compressing === '1') {
+                input.dataset.compressing = '';
+
+                return;
+            }
+
+            const file = input.files && input.files[0];
+
+            if (! file || ! file.type.startsWith('image/')) {
+                return;
+            }
+
+            event.stopImmediatePropagation();
+            input.dataset.compressing = '1';
+
+            try {
+                const smaller = await compressDeskImage(file);
+                const transfer = new DataTransfer();
+                transfer.items.add(smaller);
+                input.files = transfer.files;
+            } catch (error) {
+                input.dataset.compressing = '';
+            }
+
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, true);
+
+        function compressDeskImage(file) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                const url = URL.createObjectURL(file);
+
+                image.onload = () => {
+                    const max = 1600;
+                    let width = image.width;
+                    let height = image.height;
+
+                    if (width > max || height > max) {
+                        const scale = Math.min(max / width, max / height);
+                        width = Math.round(width * scale);
+                        height = Math.round(height * scale);
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const context = canvas.getContext('2d');
+
+                    if (! context) {
+                        URL.revokeObjectURL(url);
+                        reject(new Error('canvas'));
+
+                        return;
+                    }
+
+                    context.drawImage(image, 0, 0, width, height);
+                    canvas.toBlob((blob) => {
+                        URL.revokeObjectURL(url);
+
+                        if (! blob) {
+                            reject(new Error('blob'));
+
+                            return;
+                        }
+
+                        const name = file.name.replace(/\.\w+$/, '') + '.jpg';
+                        resolve(new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() }));
+                    }, 'image/jpeg', 0.72);
+                };
+
+                image.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('image'));
+                };
+
+                image.src = url;
+            });
+        }
+    </script>
     @livewireScripts
 </body>
 </html>
