@@ -1,13 +1,10 @@
-<div class="vstack gap-3" x-data="bookingDraft(@js($visitType !== '' ? $visitType : 'all'))" x-init="start()" @input.debounce.400ms="persist()" @change="persist()" @booking-saved.window="clear()" @online.window="flush()" @desk-booking-offline.window="markOffline()">
+<div class="vstack gap-3" x-data="bookingDraft(@js($visitType !== '' ? $visitType : 'all'))" x-init="start()" @input.debounce.400ms="persist()" @change="persist()" @booking-saved.window="clear()" @online.window="flush()" @pageshow.window="flush()" @desk-booking-offline.window="markOffline()">
     @if ($saved) <div class="alert alert-success">{{ $saved }}</div> @endif
     @error('form') <div class="alert alert-danger">{{ $message }}</div> @enderror
     @error('clinicId') <div class="alert alert-danger">{{ $message }}</div> @enderror
 
     @can('bookings.create')
-        <div class="alert alert-warning mb-0" x-show="pending" x-cloak>
-            الحجز محفوظ على الجهاز. هيتسجل تلقائيًا لما النت يرجع.
-        </div>
-        <form class="card" @submit.prevent="submitBooking">
+        <form class="card" data-booking-form @submit.prevent="submitBooking">
             <div class="card-header"><h5 class="card-title mb-0">{{ $formTitle }}</h5></div>
             <div class="card-body vstack gap-3">
                 <div>
@@ -39,7 +36,7 @@
                 @unless ($lockedType)
                     <div>
                         <label class="form-label">نوع الحجز</label>
-                        <select class="form-select" wire:model="formVisitType">
+                        <select class="form-select" data-draft="formVisitType" wire:model="formVisitType">
                             @foreach ($visitTypes as $type)
                                 <option value="{{ $type->value }}">{{ $type->label() }}</option>
                             @endforeach
@@ -67,7 +64,16 @@
                         @endforeach
                     </div>
                 @endif
-                <div><button class="btn btn-primary w-100" type="submit">حفظ</button></div>
+                <div class="alert alert-danger mb-0" x-show="notice !== ''" x-cloak x-text="notice"></div>
+                <div class="alert alert-warning mb-0" data-offline-notice x-show="pending" x-cloak>
+                    الحجز محفوظ على الجهاز. هيتسجل تلقائيًا لما النت يرجع.
+                </div>
+                <div>
+                    <button class="btn btn-primary w-100" type="submit" :disabled="saving">
+                        <span x-show="!saving">حفظ</span>
+                        <span x-show="saving" x-cloak>جاري الحفظ...</span>
+                    </button>
+                </div>
             </div>
         </form>
     @endcan

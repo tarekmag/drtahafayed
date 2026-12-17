@@ -166,8 +166,10 @@
                 flushing: false,
                 failedOffline: false,
                 cleared: false,
+                notice: '',
                 clientToken: '',
                 storedClinicId: null,
+                draft: null,
                 start() {
                     this.restore();
 
@@ -182,11 +184,74 @@
                         return null;
                     }
                 },
+                write(data) {
+                    this.draft = data;
+
+                    try {
+                        localStorage.setItem(this.key, JSON.stringify(data));
+                    } catch (error) {
+                    }
+                },
+                uuid() {
+                    const bytes = new Uint8Array(16);
+
+                    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                        window.crypto.getRandomValues(bytes);
+                    } else {
+                        for (let index = 0; index < bytes.length; index++) {
+                            bytes[index] = Math.floor(Math.random() * 256);
+                        }
+                    }
+
+                    bytes[6] = (bytes[6] & 15) | 64;
+                    bytes[8] = (bytes[8] & 63) | 128;
+
+                    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+                    return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+                },
                 clinicId() {
                     const select = document.getElementById('desk-clinic');
                     const value = select ? select.value : '';
 
                     return /^\d+$/.test(value) ? Number(value) : this.storedClinicId;
+                },
+                fields() {
+                    const values = {
+                        patientName: '',
+                        phone: '',
+                        bookingDate: '',
+                        source: '',
+                        notes: '',
+                        formVisitType: '',
+                    };
+                    const form = this.$root.querySelector('[data-booking-form]');
+
+                    if (! form) {
+                        return values;
+                    }
+
+                    form.querySelectorAll('[data-draft]').forEach((field) => {
+                        if (Object.prototype.hasOwnProperty.call(values, field.dataset.draft)) {
+                            values[field.dataset.draft] = field.value || '';
+                        }
+                    });
+
+                    return values;
+                },
+                selectedId() {
+                    const id = this.$wire.get('selectedPatientId');
+
+                    return Number.isInteger(id) ? id : null;
+                },
+                snapshot(pending) {
+                    return {
+                        ...this.fields(),
+                        selectedPatientId: this.selectedId(),
+                        queuedClinicId: pending ? this.storedClinicId : this.clinicId(),
+                        clientToken: this.clientToken,
+                        pending: pending,
+                    };
                 },
                 restore() {
                     const data = this.read();
@@ -195,77 +260,121 @@
                         return;
                     }
 
+                    this.draft = data;
                     this.pending = data.pending === true;
                     this.clientToken = typeof data.clientToken === 'string' ? data.clientToken : '';
                     this.storedClinicId = Number.isInteger(data.queuedClinicId) ? data.queuedClinicId : null;
-
-                    ['patientName', 'phone', 'bookingDate', 'source', 'notes', 'formVisitType'].forEach((field) => {
-                        if (typeof data[field] === 'string' && data[field] !== '') {
-                            this.$wire.set(field, data[field]);
+                    this.applyToWire(data);
+                },
+                applyToWire(data) {
+                    ['patientName', 'phone', 'bookingDate', 'source', 'notes'].forEach((field) => {
+                        if (typeof data[field] === 'string') {
+                            this.$wire.set(field, data[field], false);
                         }
                     });
 
+                    if (typeof data.formVisitType === 'string' && data.formVisitType !== '') {
+                        this.$wire.set('formVisitType', data.formVisitType, false);
+                    }
+
                     if (Number.isInteger(data.selectedPatientId)) {
-                        this.$wire.set('selectedPatientId', data.selectedPatientId);
+                        this.$wire.set('selectedPatientId', data.selectedPatientId, false);
                     }
 
-                    if (this.clientToken !== '') {
-                        this.$wire.set('clientToken', this.clientToken);
+                    if (typeof data.clientToken === 'string' && data.clientToken !== '') {
+                        this.$wire.set('clientToken', data.clientToken, false);
                     }
 
-                    if (this.storedClinicId !== null) {
-                        this.$wire.set('queuedClinicId', this.storedClinicId);
+                    if (Number.isInteger(data.queuedClinicId)) {
+                        this.$wire.set('queuedClinicId', data.queuedClinicId, false);
                     }
                 },
                 persist() {
-                    const selectedPatientId = this.$wire.get('selectedPatientId');
+                    if (this.cleared) {
+                        return;
+                    }
 
-                    localStorage.setItem(this.key, JSON.stringify({
-                        patientName: this.$wire.get('patientName') || '',
-                        phone: this.$wire.get('phone') || '',
-                        bookingDate: this.$wire.get('bookingDate') || '',
-                        source: this.$wire.get('source') || '',
-                        notes: this.$wire.get('notes') || '',
-                        formVisitType: this.$wire.get('formVisitType') || '',
-                        selectedPatientId: Number.isInteger(selectedPatientId) ? selectedPatientId : null,
-                        queuedClinicId: this.pending ? this.storedClinicId : this.clinicId(),
-                        clientToken: this.clientToken,
-                        pending: this.pending,
-                    }));
+                    this.write(this.snapshot(this.pending));
+                },
+                revealPending() {
+                    this.pending = true;
+                    const current = this.snapshot(true);
+                    const storedName = this.draft && typeof this.draft.patientName === 'string' ? this.draft.patientName.trim() : '';
+
+                    if (current.patientName.trim() === '' && storedName !== '') {
+                        this.write({
+                            ...this.draft,
+                            pending: true,
+                            clientToken: this.clientToken || this.draft.clientToken || '',
+                            queuedClinicId: this.storedClinicId,
+                        });
+                    } else {
+                        this.write(current);
+                    }
+
+                    this.$nextTick(() => {
+                        const notice = this.$root.querySelector('[data-offline-notice]');
+
+                        if (notice) {
+                            notice.scrollIntoView({ block: 'center' });
+                        }
+                    });
                 },
                 async submitBooking() {
+                    const name = this.fields().patientName.trim();
+
+                    if (name === '') {
+                        this.notice = 'اسم المريض مطلوب.';
+                        this.revealNotice();
+
+                        return;
+                    }
+
+                    this.notice = '';
+
                     if (this.clientToken === '') {
-                        this.clientToken = crypto.randomUUID();
+                        this.clientToken = this.uuid();
                     }
 
                     this.storedClinicId = this.clinicId();
                     this.failedOffline = false;
                     this.cleared = false;
-                    await this.$wire.set('clientToken', this.clientToken);
-                    await this.$wire.set('queuedClinicId', this.storedClinicId);
+                    this.applyToWire(this.snapshot(false));
 
                     if (! navigator.onLine) {
-                        this.pending = true;
-                        this.persist();
+                        this.revealPending();
 
                         return;
                     }
 
                     await this.sendSave();
                 },
+                revealNotice() {
+                    this.$nextTick(() => {
+                        const notice = this.$root.querySelector('[x-text="notice"]');
+
+                        if (notice) {
+                            notice.scrollIntoView({ block: 'center' });
+                        }
+                    });
+                },
                 async flush() {
                     if (! this.pending || ! navigator.onLine || this.flushing) {
+                        return;
+                    }
+
+                    const data = this.draft || this.read();
+
+                    if (! data) {
                         return;
                     }
 
                     this.flushing = true;
                     this.failedOffline = false;
                     this.cleared = false;
-                    await this.$wire.set('clientToken', this.clientToken);
-
-                    if (this.storedClinicId !== null) {
-                        await this.$wire.set('queuedClinicId', this.storedClinicId);
-                    }
+                    this.clientToken = typeof data.clientToken === 'string' ? data.clientToken : this.clientToken;
+                    this.storedClinicId = Number.isInteger(data.queuedClinicId) ? data.queuedClinicId : this.storedClinicId;
+                    this.applyToWire(data);
 
                     try {
                         await this.sendSave();
@@ -273,16 +382,31 @@
                         this.flushing = false;
                     }
                 },
+                isOfflineError(error) {
+                    if (! navigator.onLine) {
+                        return true;
+                    }
+
+                    const status = error && typeof error === 'object' ? error.status : undefined;
+
+                    return status === null || status === undefined || status === 0;
+                },
                 async sendSave() {
                     this.saving = true;
+                    let settled = false;
+                    const timer = setTimeout(() => {
+                        if (! settled && ! this.cleared) {
+                            this.revealPending();
+                        }
+                    }, 3000);
 
                     try {
                         await this.$wire.save();
                     } catch (error) {
-                        if (! navigator.onLine) {
-                            this.failedOffline = true;
-                        }
+                        this.failedOffline = this.isOfflineError(error);
                     } finally {
+                        settled = true;
+                        clearTimeout(timer);
                         this.saving = false;
                     }
 
@@ -292,8 +416,14 @@
                         return;
                     }
 
-                    this.pending = this.failedOffline;
-                    this.persist();
+                    if (this.failedOffline) {
+                        this.revealPending();
+
+                        return;
+                    }
+
+                    this.pending = false;
+                    this.write(this.snapshot(false));
                 },
                 markOffline() {
                     if (! this.saving) {
@@ -301,16 +431,21 @@
                     }
 
                     this.failedOffline = true;
-                    this.pending = true;
-                    this.persist();
+                    this.revealPending();
                 },
                 clear() {
                     this.pending = false;
                     this.failedOffline = false;
+                    this.notice = '';
                     this.clientToken = '';
                     this.storedClinicId = null;
+                    this.draft = null;
                     this.cleared = true;
-                    localStorage.removeItem(this.key);
+
+                    try {
+                        localStorage.removeItem(this.key);
+                    } catch (error) {
+                    }
                 },
             }));
         });
