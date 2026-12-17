@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'status',
     'notes',
     'created_by',
+    'client_token',
     'arrived_at',
     'queue_number',
     'sort_order',

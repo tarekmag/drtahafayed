@@ -1,10 +1,13 @@
-<div class="vstack gap-3" x-data="bookingDraft(@js($visitType !== '' ? $visitType : 'all'))" x-init="restore()" @input.debounce.400ms="persist()" @change="persist()" @booking-saved.window="clear()">
+<div class="vstack gap-3" x-data="bookingDraft(@js($visitType !== '' ? $visitType : 'all'))" x-init="start()" @input.debounce.400ms="persist()" @change="persist()" @booking-saved.window="clear()" @online.window="flush()" @desk-booking-offline.window="markOffline()">
     @if ($saved) <div class="alert alert-success">{{ $saved }}</div> @endif
     @error('form') <div class="alert alert-danger">{{ $message }}</div> @enderror
     @error('clinicId') <div class="alert alert-danger">{{ $message }}</div> @enderror
 
     @can('bookings.create')
-        <form class="card" wire:submit="save">
+        <div class="alert alert-warning mb-0" x-show="pending" x-cloak>
+            الحجز محفوظ على الجهاز. هيتسجل تلقائيًا لما النت يرجع.
+        </div>
+        <form class="card" @submit.prevent="submitBooking">
             <div class="card-header"><h5 class="card-title mb-0">{{ $formTitle }}</h5></div>
             <div class="card-body vstack gap-3">
                 <div>

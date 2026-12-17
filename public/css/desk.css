@@ -1,3 +1,7 @@
+[x-cloak] {
+    display: none !important;
+}
+
 .desk-stat {
     border: 1px solid #e4ebe8;
     box-shadow: none;

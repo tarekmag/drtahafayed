@@ -14,6 +14,7 @@ use App\Support\Authorization\Permissions;
 use App\Support\BookingInbox;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -31,33 +32,52 @@ class BookingService
         ?string $notes,
         ?User $actor,
         VisitType $visitType = VisitType::Examination,
+        ?string $clientToken = null,
     ): Booking {
         if ($actor !== null && ! $actor->can(Permissions::BookingsCreate)) {
             throw new AuthorizationException;
+        }
+
+        $token = $this->blankToNull($clientToken);
+        $existing = $this->findByClientToken($token);
+
+        if ($existing !== null) {
+            return $existing;
         }
 
         $day = Carbon::parse($date)->startOfDay();
         $this->assertClinicOpen($clinic, $day);
         $this->assertNoActiveDuplicate($patient, $clinic, $day);
 
-        $booking = DB::transaction(function () use ($patient, $clinic, $day, $source, $notes, $actor, $visitType): Booking {
-            $booking = Booking::query()->create([
-                'patient_id' => $patient->id,
-                'clinic_id' => $clinic->id,
-                'booking_date' => $day->toDateString(),
-                'source' => $source,
-                'visit_type' => $visitType,
-                'status' => $this->initialStatus($source),
-                'notes' => $this->blankToNull($notes),
-                'created_by' => $actor?->id,
-            ]);
+        try {
+            $booking = DB::transaction(function () use ($patient, $clinic, $day, $source, $notes, $actor, $visitType, $token): Booking {
+                $booking = Booking::query()->create([
+                    'patient_id' => $patient->id,
+                    'clinic_id' => $clinic->id,
+                    'booking_date' => $day->toDateString(),
+                    'source' => $source,
+                    'visit_type' => $visitType,
+                    'status' => $this->initialStatus($source),
+                    'notes' => $this->blankToNull($notes),
+                    'created_by' => $actor?->id,
+                    'client_token' => $token,
+                ]);
 
-            $this->audit->record($actor, 'booking.created', $booking, [
-                'after' => $this->snapshot($booking),
-            ]);
+                $this->audit->record($actor, 'booking.created', $booking, [
+                    'after' => $this->snapshot($booking),
+                ]);
 
-            return $booking;
-        });
+                return $booking;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = $this->findByClientToken($token);
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            throw $exception;
+        }
 
         $this->notifyDesk($booking);
 
@@ -245,6 +265,15 @@ class BookingService
         } catch (Throwable $exception) {
             report($exception);
         }
+    }
+
+    private function findByClientToken(?string $token): ?Booking
+    {
+        if ($token === null) {
+            return null;
+        }
+
+        return Booking::query()->where('client_token', $token)->first();
     }
 
     private function blankToNull(?string $value): ?string

@@ -12,7 +12,7 @@
     <link href="{{ asset('backendtheme/assets/css/icons.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/app-rtl.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/custom-rtl.min.css') }}" rel="stylesheet" type="text/css">
-    <link rel="stylesheet" href="{{ asset('css/desk.css') }}?v=20261217e">
+    <link rel="stylesheet" href="{{ asset('css/desk.css') }}?v=20261217f">
     @livewireStyles
 </head>
 <body @auth data-clinic="{{ \App\Support\Desk\CurrentClinic::get()?->slug }}" @endauth>
@@ -161,40 +161,168 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('bookingDraft', (type) => ({
                 key: 'desk-booking-draft-' + type,
-                restore() {
-                    let data = null;
+                pending: false,
+                saving: false,
+                flushing: false,
+                failedOffline: false,
+                cleared: false,
+                clientToken: '',
+                storedClinicId: null,
+                start() {
+                    this.restore();
 
-                    try {
-                        data = JSON.parse(localStorage.getItem(this.key) || 'null');
-                    } catch (error) {
-                        data = null;
+                    if (this.pending && navigator.onLine) {
+                        this.flush();
                     }
+                },
+                read() {
+                    try {
+                        return JSON.parse(localStorage.getItem(this.key) || 'null');
+                    } catch (error) {
+                        return null;
+                    }
+                },
+                clinicId() {
+                    const select = document.getElementById('desk-clinic');
+                    const value = select ? select.value : '';
+
+                    return /^\d+$/.test(value) ? Number(value) : this.storedClinicId;
+                },
+                restore() {
+                    const data = this.read();
 
                     if (! data || typeof data !== 'object') {
                         return;
                     }
 
-                    const fields = ['patientName', 'phone', 'bookingDate', 'source', 'notes'];
+                    this.pending = data.pending === true;
+                    this.clientToken = typeof data.clientToken === 'string' ? data.clientToken : '';
+                    this.storedClinicId = Number.isInteger(data.queuedClinicId) ? data.queuedClinicId : null;
 
-                    fields.forEach((field) => {
+                    ['patientName', 'phone', 'bookingDate', 'source', 'notes', 'formVisitType'].forEach((field) => {
                         if (typeof data[field] === 'string' && data[field] !== '') {
                             this.$wire.set(field, data[field]);
                         }
                     });
+
+                    if (Number.isInteger(data.selectedPatientId)) {
+                        this.$wire.set('selectedPatientId', data.selectedPatientId);
+                    }
+
+                    if (this.clientToken !== '') {
+                        this.$wire.set('clientToken', this.clientToken);
+                    }
+
+                    if (this.storedClinicId !== null) {
+                        this.$wire.set('queuedClinicId', this.storedClinicId);
+                    }
                 },
                 persist() {
+                    const selectedPatientId = this.$wire.get('selectedPatientId');
+
                     localStorage.setItem(this.key, JSON.stringify({
                         patientName: this.$wire.get('patientName') || '',
                         phone: this.$wire.get('phone') || '',
                         bookingDate: this.$wire.get('bookingDate') || '',
                         source: this.$wire.get('source') || '',
                         notes: this.$wire.get('notes') || '',
+                        formVisitType: this.$wire.get('formVisitType') || '',
+                        selectedPatientId: Number.isInteger(selectedPatientId) ? selectedPatientId : null,
+                        queuedClinicId: this.pending ? this.storedClinicId : this.clinicId(),
+                        clientToken: this.clientToken,
+                        pending: this.pending,
                     }));
                 },
+                async submitBooking() {
+                    if (this.clientToken === '') {
+                        this.clientToken = crypto.randomUUID();
+                    }
+
+                    this.storedClinicId = this.clinicId();
+                    this.failedOffline = false;
+                    this.cleared = false;
+                    await this.$wire.set('clientToken', this.clientToken);
+                    await this.$wire.set('queuedClinicId', this.storedClinicId);
+
+                    if (! navigator.onLine) {
+                        this.pending = true;
+                        this.persist();
+
+                        return;
+                    }
+
+                    await this.sendSave();
+                },
+                async flush() {
+                    if (! this.pending || ! navigator.onLine || this.flushing) {
+                        return;
+                    }
+
+                    this.flushing = true;
+                    this.failedOffline = false;
+                    this.cleared = false;
+                    await this.$wire.set('clientToken', this.clientToken);
+
+                    if (this.storedClinicId !== null) {
+                        await this.$wire.set('queuedClinicId', this.storedClinicId);
+                    }
+
+                    try {
+                        await this.sendSave();
+                    } finally {
+                        this.flushing = false;
+                    }
+                },
+                async sendSave() {
+                    this.saving = true;
+
+                    try {
+                        await this.$wire.save();
+                    } catch (error) {
+                        if (! navigator.onLine) {
+                            this.failedOffline = true;
+                        }
+                    } finally {
+                        this.saving = false;
+                    }
+
+                    if (this.cleared) {
+                        this.cleared = false;
+
+                        return;
+                    }
+
+                    this.pending = this.failedOffline;
+                    this.persist();
+                },
+                markOffline() {
+                    if (! this.saving) {
+                        return;
+                    }
+
+                    this.failedOffline = true;
+                    this.pending = true;
+                    this.persist();
+                },
                 clear() {
+                    this.pending = false;
+                    this.failedOffline = false;
+                    this.clientToken = '';
+                    this.storedClinicId = null;
+                    this.cleared = true;
                     localStorage.removeItem(this.key);
                 },
             }));
+        });
+
+        document.addEventListener('livewire:init', () => {
+            Livewire.hook('request', ({ fail }) => {
+                fail(({ status, content }) => {
+                    if (status === 503 && content === null) {
+                        window.dispatchEvent(new CustomEvent('desk-booking-offline'));
+                    }
+                });
+            });
         });
 
         document.addEventListener('change', async (event) => {

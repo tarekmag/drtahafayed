@@ -15,6 +15,7 @@ use App\Livewire\Desk\PatientsPage;
 use App\Livewire\Desk\QueuePage;
 use App\Mail\NewBookingMail;
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\QueueDay;
 use App\Services\Desk\BookingService;
 use App\Services\Desk\ConsultationService;
@@ -28,6 +29,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Concerns\InteractsWithDesk;
 use Tests\TestCase;
@@ -487,7 +489,7 @@ class DeskOperationsTest extends TestCase
         );
 
         Mail::assertSent(NewBookingMail::class, function (NewBookingMail $mail): bool {
-            return $mail->hasTo('Tahafayed40@gmail.com')
+            return $mail->hasTo('tahafayed40@gmail.com')
                 && $mail->hasTo('emansobhytaha@gmail.com')
                 && $mail->booking->visit_type === VisitType::FollowUp;
         });
@@ -547,5 +549,40 @@ class DeskOperationsTest extends TestCase
             ->assertSee('كمال')
             ->assertDontSee('هالة')
             ->assertDontSee('ياسر');
+    }
+
+    public function test_repeating_a_client_token_keeps_one_booking_and_one_email(): void
+    {
+        Mail::fake();
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        $patient = app(PatientService::class)->create('منى', '01011112222', ContactLabel::Self, $secretary);
+        $service = app(BookingService::class);
+        $token = (string) Str::uuid();
+
+        $first = $service->create(
+            $patient,
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            'كشف صباحي',
+            $secretary,
+            VisitType::Examination,
+            $token,
+        );
+        $second = $service->create(
+            $patient,
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            'كشف صباحي',
+            $secretary,
+            VisitType::Examination,
+            $token,
+        );
+
+        $this->assertTrue($first->is($second));
+        $this->assertSame(1, Booking::query()->count());
+        Mail::assertSent(NewBookingMail::class, 1);
     }
 }

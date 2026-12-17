@@ -7,6 +7,7 @@ use App\Enums\BookingStatus;
 use App\Enums\ContactLabel;
 use App\Enums\VisitType;
 use App\Models\Booking;
+use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\PatientContact;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Support\Desk\CurrentClinic;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -58,6 +60,10 @@ class BookingsPage extends Component
     public string $source = 'phone';
 
     public string $notes = '';
+
+    public string $clientToken = '';
+
+    public ?int $queuedClinicId = null;
 
     public string $editName = '';
 
@@ -139,6 +145,14 @@ class BookingsPage extends Component
     public function save(PatientService $patients, BookingService $bookings): void
     {
         $this->saved = null;
+        $token = trim($this->clientToken);
+
+        if ($token !== '' && ! Str::isUuid($token)) {
+            $this->addError('form', 'تعذر حفظ الحجز. حاول مرة أخرى.');
+
+            return;
+        }
+
         $this->validate([
             'bookingDate' => ['required', 'date'],
             'source' => ['required', Rule::enum(BookingSource::class)],
@@ -146,6 +160,7 @@ class BookingsPage extends Component
             'notes' => ['nullable', 'string', 'max:2000'],
             'patientName' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'queuedClinicId' => ['nullable', 'integer'],
         ], [
             'bookingDate.required' => 'اختَر تاريخ الحجز.',
             'bookingDate.date' => 'تاريخ الحجز غير صحيح.',
@@ -153,7 +168,9 @@ class BookingsPage extends Component
             'source.required' => 'اختَر مصدر الحجز.',
         ]);
 
-        $clinic = CurrentClinic::get();
+        $clinic = $this->queuedClinicId
+            ? Clinic::query()->where('is_active', true)->find($this->queuedClinicId)
+            : CurrentClinic::get();
 
         if ($clinic === null) {
             $this->addError('clinicId', 'اختَر العيادة.');
@@ -166,8 +183,8 @@ class BookingsPage extends Component
             ? VisitType::from($this->visitType)
             : VisitType::from($this->formVisitType);
 
-        $saved = $this->runDesk(function () use ($patients, $bookings, $clinic, $actor, $type): void {
-            DB::transaction(function () use ($patients, $bookings, $clinic, $actor, $type): void {
+        $saved = $this->runDesk(function () use ($patients, $bookings, $clinic, $actor, $type, $token): void {
+            DB::transaction(function () use ($patients, $bookings, $clinic, $actor, $type, $token): void {
                 $patient = $this->resolvePatient($patients, $actor);
 
                 if ($this->selectedPatientId !== null && $actor->can('update', $patient)) {
@@ -183,6 +200,7 @@ class BookingsPage extends Component
                     $this->notes,
                     $actor,
                     $type,
+                    $token !== '' ? $token : null,
                 );
             });
         });
@@ -388,7 +406,7 @@ class BookingsPage extends Component
 
     private function resetForm(): void
     {
-        $this->reset('selectedPatientId', 'patientName', 'phone', 'notes');
+        $this->reset('selectedPatientId', 'patientName', 'phone', 'notes', 'clientToken', 'queuedClinicId');
         $this->source = 'phone';
         $this->bookingDate = today()->toDateString();
         $this->formVisitType = $this->visitType !== '' ? $this->visitType : VisitType::Examination->value;
