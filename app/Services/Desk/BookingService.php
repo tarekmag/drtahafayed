@@ -232,15 +232,20 @@ class BookingService
             return;
         }
 
-        $inbox = trim((string) config('clinic.email'));
+        $inboxes = collect(config('clinic.booking_emails', [config('clinic.email')]))
+            ->map(fn (mixed $email): string => trim((string) $email))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
-        if ($inbox === '') {
+        if ($inboxes === []) {
             return;
         }
 
         try {
             $booking->loadMissing('patient.contacts', 'clinic');
-            Mail::to($inbox)->send(new NewBookingMail($booking));
+            Mail::to($inboxes)->send(new NewBookingMail($booking));
         } catch (Throwable $exception) {
             report($exception);
         }

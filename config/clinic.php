@@ -24,6 +24,11 @@ return [
     'phone_secondary' => '01507003099',
     'whatsapp' => '201029305718',
     'email' => 'Tahafayed40@gmail.com',
+
+    'booking_emails' => [
+        'Tahafayed40@gmail.com',
+        'emansobhytaha@gmail.com',
+    ],
     'booking_url' => '',
 
     'facebook' => 'https://www.facebook.com/dr.taha.fayed',

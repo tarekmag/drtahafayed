@@ -488,6 +488,7 @@ class DeskOperationsTest extends TestCase
 
         Mail::assertSent(NewBookingMail::class, function (NewBookingMail $mail): bool {
             return $mail->hasTo('Tahafayed40@gmail.com')
+                && $mail->hasTo('emansobhytaha@gmail.com')
                 && $mail->booking->visit_type === VisitType::FollowUp;
         });
 
