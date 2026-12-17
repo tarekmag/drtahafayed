@@ -1,5 +1,5 @@
 @php
-    $bookingType = \App\Enums\VisitType::tryFrom((string) ($type ?? request()->route('type')));
+    $bookingType = \App\Enums\VisitType::tryFrom((string) ($type ?? request()->route('type') ?? request('type')));
 @endphp
 
 @extends('layouts.desk')

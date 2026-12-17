@@ -12,7 +12,7 @@
     <link href="{{ asset('backendtheme/assets/css/icons.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/app-rtl.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/custom-rtl.min.css') }}" rel="stylesheet" type="text/css">
-    <link rel="stylesheet" href="{{ asset('css/desk.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/desk.css') }}?v=20261217b">
     @livewireStyles
 </head>
 <body>

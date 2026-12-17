@@ -8,8 +8,12 @@
     @foreach ($results as $result)
         <article class="card patient-row {{ $patient && $patient->id === $result->id ? 'is-open' : '' }}" wire:key="patient-{{ $result->id }}">
             <button class="patient-row-toggle" type="button" wire:click="choose({{ $result->id }})">
-                <span class="patient-row-name">{{ $result->name }}</span>
-                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
+                <span class="patient-row-main">
+                    <span class="patient-row-name">{{ $result->name }}</span>
+                </span>
+                <span class="patient-row-side">
+                    <i class="ri-arrow-down-s-line patient-row-chevron"></i>
+                </span>
             </button>
             @if ($patient && $patient->id === $result->id)
                 <div class="patient-row-body">

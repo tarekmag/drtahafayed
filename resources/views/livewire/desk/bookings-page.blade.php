@@ -70,32 +70,34 @@
     @endcan
 
     <div class="card">
-        <div class="card-body vstack gap-3">
-            <div>
-                <label class="form-label">بحث</label>
-                <input class="form-control" type="search" wire:model.live.debounce.300ms="search" placeholder="الاسم أو الموبايل">
-            </div>
-            <div>
-                <label class="form-label">التاريخ</label>
-                <input class="form-control" type="date" wire:model.live="filterDate">
-            </div>
-            <div>
-                <label class="form-label">الحالة</label>
-                <select class="form-select" wire:model.live="filterStatus">
-                    <option value="">الكل</option>
-                    @foreach ($statuses as $status)
-                        <option value="{{ $status->value }}">{{ $status->label() }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="form-label">المصدر</label>
-                <select class="form-select" wire:model.live="filterSource">
-                    <option value="">الكل</option>
-                    @foreach ($sources as $item)
-                        <option value="{{ $item->value }}">{{ $item->label() }}</option>
-                    @endforeach
-                </select>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">بحث</label>
+                    <input class="form-control" type="search" wire:model.live.debounce.300ms="search" placeholder="الاسم أو الموبايل">
+                </div>
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label class="form-label">التاريخ</label>
+                    <input class="form-control" type="date" wire:model.live="filterDate">
+                </div>
+                <div class="col-12 col-md-4 col-lg-2">
+                    <label class="form-label">الحالة</label>
+                    <select class="form-select" wire:model.live="filterStatus">
+                        <option value="">الكل</option>
+                        @foreach ($statuses as $status)
+                            <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label class="form-label">المصدر</label>
+                    <select class="form-select" wire:model.live="filterSource">
+                        <option value="">الكل</option>
+                        @foreach ($sources as $item)
+                            <option value="{{ $item->value }}">{{ $item->label() }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
         </div>
     </div>
@@ -108,9 +110,13 @@
         @endphp
         <article class="card patient-row {{ $openId === $booking->id ? 'is-open' : '' }}" wire:key="booking-{{ $booking->id }}">
             <button class="patient-row-toggle" type="button" wire:click="toggle({{ $booking->id }})">
-                <span class="patient-row-name">{{ $booking->patient->name }}</span>
-                <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
-                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
+                <span class="patient-row-main">
+                    <span class="patient-row-name">{{ $booking->patient->name }}</span>
+                </span>
+                <span class="patient-row-side">
+                    <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
+                    <i class="ri-arrow-down-s-line patient-row-chevron"></i>
+                </span>
             </button>
             @if ($openId === $booking->id)
                 <div class="patient-row-body">
