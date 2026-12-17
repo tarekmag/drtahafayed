@@ -23,10 +23,10 @@ return [
     'phone' => '01029305718',
     'phone_secondary' => '01507003099',
     'whatsapp' => '201029305718',
-    'email' => 'Tahafayed40@gmail.com',
+    'email' => 'tahafayed40@gmail.com',
 
     'booking_emails' => [
-        'Tahafayed40@gmail.com',
+        'tahafayed40@gmail.com',
         'emansobhytaha@gmail.com',
     ],
     'booking_url' => '',

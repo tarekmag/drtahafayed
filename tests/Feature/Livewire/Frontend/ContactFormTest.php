@@ -57,7 +57,8 @@ class ContactFormTest extends TestCase
         );
 
         Mail::assertSent(ContactInquiryMail::class, function (ContactInquiryMail $mail): bool {
-            return $mail->hasTo('clinic@example.com')
+            return $mail->hasTo('tahafayed40@gmail.com')
+                && $mail->hasTo('emansobhytaha@gmail.com')
                 && $mail->booking->patient->name === 'Nada';
         });
     }

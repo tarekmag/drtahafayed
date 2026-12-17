@@ -9,6 +9,7 @@ use App\Models\Clinic;
 use App\Services\Desk\BookingService;
 use App\Services\Desk\DeskRuleException;
 use App\Services\Desk\PatientService;
+use App\Support\BookingInbox;
 use App\Support\Content;
 use App\Support\MetaPixel;
 use App\View\Presenters\ServicePresenter;
@@ -98,10 +99,10 @@ class ContactForm extends Component
         }
 
         $booking->load('patient.contacts', 'clinic');
-        $inbox = Content::contact()['email'];
+        $inboxes = BookingInbox::addresses();
 
-        if ($inbox !== '') {
-            Mail::to($inbox)->send(new ContactInquiryMail($booking));
+        if ($inboxes !== []) {
+            Mail::to($inboxes)->send(new ContactInquiryMail($booking));
         }
 
         $this->reset('name', 'phone', 'clinicId', 'bookingDate', 'service', 'message');

@@ -11,6 +11,7 @@ use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\User;
 use App\Support\Authorization\Permissions;
+use App\Support\BookingInbox;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
@@ -232,12 +233,7 @@ class BookingService
             return;
         }
 
-        $inboxes = collect(config('clinic.booking_emails', [config('clinic.email')]))
-            ->map(fn (mixed $email): string => trim((string) $email))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $inboxes = BookingInbox::addresses();
 
         if ($inboxes === []) {
             return;
