@@ -28,7 +28,7 @@ return [
     'booking_emails' => [
         'tahafayed40@gmail.com',
         'emansobhytaha@gmail.com',
-        'tarekmagdi81@gmail.com',
+        // 'tarekmagdi81@gmail.com',
     ],
     'booking_url' => '',
 
