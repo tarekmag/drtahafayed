@@ -74,7 +74,7 @@ return [
     'clinics' => [
         [
             'id' => 'heliopolis',
-            'sort' => 1,
+            'sort' => 4,
             'is_active' => true,
             'name' => ['ar' => 'عيادة مصر الجديدة', 'en' => 'Heliopolis clinic'],
             'address' => [
@@ -94,7 +94,7 @@ return [
         ],
         [
             'id' => 'tagamoa',
-            'sort' => 2,
+            'sort' => 5,
             'is_active' => true,
             'name' => ['ar' => 'عيادة التجمع الخامس', 'en' => 'Fifth Settlement clinic'],
             'address' => [
@@ -130,7 +130,7 @@ return [
         ],
         [
             'id' => 'marg',
-            'sort' => 4,
+            'sort' => 1,
             'is_active' => true,
             'name' => ['ar' => 'عيادة المرج', 'en' => 'El Marg clinic'],
             'address' => [
@@ -147,7 +147,7 @@ return [
         ],
         [
             'id' => 'khosous',
-            'sort' => 5,
+            'sort' => 2,
             'is_active' => true,
             'name' => ['ar' => 'عيادة الخصوص', 'en' => 'El Khosous clinic'],
             'address' => [
