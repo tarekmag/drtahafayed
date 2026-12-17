@@ -92,6 +92,42 @@
     max-width: 16rem;
 }
 
+body[data-clinic="marg"] { --desk-wash: #e4f0e8; --desk-fill: #c9e0d2; --desk-ink: #24543a; --desk-line: #7eae92; }
+body[data-clinic="khosous"] { --desk-wash: #e5edf7; --desk-fill: #cdddf2; --desk-ink: #243e68; --desk-line: #7f9dc4; }
+body[data-clinic="obour"] { --desk-wash: #e8e9ec; --desk-fill: #d7d9de; --desk-ink: #3c424a; --desk-line: #9aa1aa; }
+body[data-clinic="heliopolis"] { --desk-wash: #f7eee4; --desk-fill: #f0d7b8; --desk-ink: #6d4218; --desk-line: #c99255; }
+body[data-clinic="tagamoa"] { --desk-wash: #f3eaf4; --desk-fill: #e4d0ea; --desk-ink: #5c3a6a; --desk-line: #b58fbf; }
+
+body[data-clinic] .main-content,
+body[data-clinic] .page-content,
+body[data-clinic] .footer {
+    background-color: var(--desk-wash);
+}
+
+body[data-clinic] #page-topbar {
+    border-bottom: 3px solid var(--desk-line);
+}
+
+select.desk-clinic-select {
+    border-color: var(--desk-line);
+    background-color: var(--desk-fill);
+    color: var(--desk-ink);
+    font-weight: 700;
+}
+
+select.desk-clinic-select:focus {
+    border-color: var(--desk-line);
+    background-color: var(--desk-fill);
+    color: var(--desk-ink);
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--desk-line) 35%, transparent);
+}
+
+select.desk-clinic-select option[data-clinic="marg"] { background-color: #c9e0d2; color: #24543a; }
+select.desk-clinic-select option[data-clinic="khosous"] { background-color: #cdddf2; color: #243e68; }
+select.desk-clinic-select option[data-clinic="obour"] { background-color: #d7d9de; color: #3c424a; }
+select.desk-clinic-select option[data-clinic="heliopolis"] { background-color: #f0d7b8; color: #6d4218; }
+select.desk-clinic-select option[data-clinic="tagamoa"] { background-color: #e4d0ea; color: #5c3a6a; }
+
 .patient-row {
     margin-bottom: 0 !important;
     overflow: hidden;

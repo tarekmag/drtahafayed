@@ -12,10 +12,10 @@
     <link href="{{ asset('backendtheme/assets/css/icons.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/app-rtl.min.css') }}" rel="stylesheet" type="text/css">
     <link href="{{ asset('backendtheme/assets/css/custom-rtl.min.css') }}" rel="stylesheet" type="text/css">
-    <link rel="stylesheet" href="{{ asset('css/desk.css') }}?v=20261217b">
+    <link rel="stylesheet" href="{{ asset('css/desk.css') }}?v=20261217c">
     @livewireStyles
 </head>
-<body>
+<body @auth data-clinic="{{ \App\Support\Desk\CurrentClinic::get()?->slug }}" @endauth>
     @php($deskHome = auth()->check() ? route(\App\Enums\DeskLanding::for(auth()->user())->routeName()) : route('desk.login'))
     <div id="layout-wrapper">
         <header id="page-topbar">
