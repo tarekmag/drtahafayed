@@ -92,11 +92,11 @@
     max-width: 16rem;
 }
 
-body[data-clinic="marg"] { --desk-wash: #e4f0e8; --desk-fill: #c9e0d2; --desk-ink: #24543a; --desk-line: #7eae92; }
-body[data-clinic="khosous"] { --desk-wash: #e5edf7; --desk-fill: #cdddf2; --desk-ink: #243e68; --desk-line: #7f9dc4; }
-body[data-clinic="obour"] { --desk-wash: #e8e9ec; --desk-fill: #d7d9de; --desk-ink: #3c424a; --desk-line: #9aa1aa; }
-body[data-clinic="heliopolis"] { --desk-wash: #f7eee4; --desk-fill: #f0d7b8; --desk-ink: #6d4218; --desk-line: #c99255; }
-body[data-clinic="tagamoa"] { --desk-wash: #f3eaf4; --desk-fill: #e4d0ea; --desk-ink: #5c3a6a; --desk-line: #b58fbf; }
+body[data-clinic="marg"] { --desk-wash: #e4f0e8; --desk-fill: #c9e0d2; --desk-ink: #24543a; --desk-line: #7eae92; --desk-menu: #2f5c44; --desk-menu-text: #e8f4ed; --desk-nav: #d7ebdf; }
+body[data-clinic="khosous"] { --desk-wash: #e5edf7; --desk-fill: #cdddf2; --desk-ink: #243e68; --desk-line: #7f9dc4; --desk-menu: #2c4668; --desk-menu-text: #e8eef7; --desk-nav: #d6e3f4; }
+body[data-clinic="obour"] { --desk-wash: #e8e9ec; --desk-fill: #d7d9de; --desk-ink: #3c424a; --desk-line: #9aa1aa; --desk-menu: #4a5058; --desk-menu-text: #f3f4f6; --desk-nav: #e1e3e7; }
+body[data-clinic="heliopolis"] { --desk-wash: #f7eee4; --desk-fill: #f0d7b8; --desk-ink: #6d4218; --desk-line: #c99255; --desk-menu: #7a4e28; --desk-menu-text: #fbf4ea; --desk-nav: #f4e2cc; }
+body[data-clinic="tagamoa"] { --desk-wash: #f3eaf4; --desk-fill: #e4d0ea; --desk-ink: #5c3a6a; --desk-line: #b58fbf; --desk-menu: #5c4468; --desk-menu-text: #f7eef8; --desk-nav: #eadcf0; }
 
 body[data-clinic] .main-content,
 body[data-clinic] .page-content,
@@ -105,7 +105,38 @@ body[data-clinic] .footer {
 }
 
 body[data-clinic] #page-topbar {
+    background-color: var(--desk-nav) !important;
     border-bottom: 3px solid var(--desk-line);
+}
+
+body[data-clinic] #page-topbar .text-muted,
+body[data-clinic] #page-topbar .header-item {
+    color: var(--desk-ink) !important;
+}
+
+body[data-clinic] #page-topbar .hamburger-icon span {
+    background-color: var(--desk-ink);
+}
+
+body[data-clinic] .navbar-menu,
+body[data-clinic] .app-menu,
+body[data-clinic] .navbar-brand-box {
+    background: var(--desk-menu) !important;
+    border-color: var(--desk-menu) !important;
+}
+
+body[data-clinic] .navbar-menu .menu-title,
+body[data-clinic] .navbar-menu .menu-title span,
+body[data-clinic] .navbar-menu .navbar-nav .nav-link,
+body[data-clinic] .navbar-menu .navbar-nav .nav-link i,
+body[data-clinic] .navbar-menu .navbar-nav .nav-link svg {
+    color: var(--desk-menu-text) !important;
+}
+
+body[data-clinic] .navbar-menu .navbar-nav .nav-link.active,
+body[data-clinic] .navbar-menu .navbar-nav .nav-link:hover {
+    color: #fff !important;
+    background: rgba(255, 255, 255, .14);
 }
 
 select.desk-clinic-select {
