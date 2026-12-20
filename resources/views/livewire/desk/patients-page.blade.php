@@ -17,14 +17,8 @@
             </button>
             @if ($patient && $patient->id === $result->id)
                 <div class="patient-row-body">
+                    <livewire:desk.patient-identity :patient-id="$patient->id" :key="'patient-identity-'.$patient->id" />
                     @can('patients.update')
-                        <form class="vstack gap-3" wire:submit="saveName">
-                            <div>
-                                <label class="form-label">الاسم</label>
-                                <input class="form-control" wire:model="patientName">
-                            </div>
-                            <button class="btn btn-primary" type="submit">حفظ الاسم</button>
-                        </form>
                         <form class="vstack gap-3" wire:submit="addPhone">
                             <div>
                                 <label class="form-label">موبايل إضافي</label>
@@ -42,20 +36,7 @@
                         </form>
                         @error('newPhone') <div class="text-danger">{{ $message }}</div> @enderror
                     @endcan
-                    <div class="d-flex flex-wrap gap-2">
-                        @forelse ($patient->contacts as $contact)
-                            <span class="badge bg-primary-subtle text-primary">{{ $contact->phone }} ({{ $contact->label->label() }})</span>
-                        @empty
-                            <span class="text-muted">لا يوجد رقم موبايل.</span>
-                        @endforelse
-                    </div>
-                    <h6 class="mb-0">الحجوزات السابقة</h6>
-                    @foreach ($patient->bookings->sortByDesc('booking_date') as $booking)
-                        <div>
-                            <p class="mb-1">{{ $booking->booking_date->toDateString() }} — {{ $booking->visit_type->label() }} — {{ $booking->status->label() }}</p>
-                            @include('livewire.desk.partials.booking-request', ['booking' => $booking])
-                        </div>
-                    @endforeach
+                    @include('livewire.desk.partials.patient-history', ['patient' => $patient])
                     <livewire:desk.patient-record :patient-id="$patient->id" kind="administrative" :key="'patient-record-'.$patient->id" />
                 </div>
             @endif

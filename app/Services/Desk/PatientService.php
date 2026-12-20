@@ -100,4 +100,65 @@ class PatientService
             return $patient->load('contacts');
         });
     }
+
+    public function update(Patient $patient, string $name, ?string $phone, User $actor): Patient
+    {
+        if (! $actor->can(Permissions::PatientsUpdate)) {
+            throw new AuthorizationException;
+        }
+
+        $name = trim($name);
+
+        if ($name === '') {
+            throw new DeskRuleException('name', 'اسم المريض مطلوب.');
+        }
+
+        return DB::transaction(function () use ($patient, $name, $phone, $actor): Patient {
+            $patient->load('contacts');
+            $primary = $patient->contacts->firstWhere('is_primary', true) ?? $patient->contacts->first();
+            $before = [
+                'name' => $patient->name,
+                'phone' => $primary?->phone,
+            ];
+
+            $patient->name = $name;
+            $patient->save();
+
+            $normalized = PhoneNumber::normalize($phone);
+
+            if ($normalized !== null) {
+                $existing = $patient->contacts->firstWhere('phone', $normalized);
+
+                if ($existing !== null) {
+                    if (! $existing->is_primary) {
+                        $patient->contacts()->update(['is_primary' => false]);
+                        $existing->is_primary = true;
+                        $existing->save();
+                    }
+                } elseif ($primary !== null) {
+                    $primary->phone = $normalized;
+                    $primary->save();
+                } else {
+                    $patient->contacts()->create([
+                        'phone' => $normalized,
+                        'label' => ContactLabel::Self,
+                        'is_primary' => true,
+                    ]);
+                }
+            }
+
+            $patient->load('contacts');
+            $updatedPrimary = $patient->contacts->firstWhere('is_primary', true) ?? $patient->contacts->first();
+
+            $this->audit->record($actor, 'patient.updated', $patient, [
+                'before' => $before,
+                'after' => [
+                    'name' => $patient->name,
+                    'phone' => $updatedPrimary?->phone,
+                ],
+            ]);
+
+            return $patient;
+        });
+    }
 }

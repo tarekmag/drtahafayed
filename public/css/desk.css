@@ -202,9 +202,42 @@ button.patient-row-toggle:focus {
     color: #1c2926 !important;
 }
 
-.patient-row.is-open > button.patient-row-toggle {
+.patient-row.is-open > button.patient-row-toggle,
+.patient-row.is-open .patient-row-bar {
     background: #f7fbf9 !important;
     border-bottom: 1px solid #d7e2dc !important;
+}
+
+.patient-row-bar {
+    display: flex;
+    align-items: stretch;
+}
+
+.patient-row-bar .patient-row-toggle {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+}
+
+.patient-row-icons {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    padding-inline: .35rem .7rem;
+    flex: 0 0 auto;
+}
+
+.patient-row-icons:empty {
+    display: none;
+}
+
+.patient-row-icon {
+    width: 2.35rem !important;
+    height: 2.35rem;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
 }
 
 .patient-row.is-open .patient-row-chevron {
@@ -312,6 +345,23 @@ button.patient-row-toggle:focus {
     padding: 1rem;
 }
 
+.patient-identity-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.patient-identity-edit {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
 .patient-row-actions {
     display: grid;
     gap: .5rem;
@@ -338,6 +388,10 @@ button.patient-row-toggle:focus {
     .patient-row-actions .btn,
     .patient-row-body .btn {
         width: 100%;
+    }
+
+    .patient-row-icon {
+        width: 2.35rem !important;
     }
 
     .footer {

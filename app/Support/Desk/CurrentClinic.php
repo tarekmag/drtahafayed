@@ -38,6 +38,11 @@ class CurrentClinic
         return $id === null ? null : Clinic::query()->find($id);
     }
 
+    public static function workingDate(): string
+    {
+        return (self::get()?->workingDate() ?? today())->toDateString();
+    }
+
     public static function select(int $id): void
     {
         Clinic::query()->where('is_active', true)->findOrFail($id);

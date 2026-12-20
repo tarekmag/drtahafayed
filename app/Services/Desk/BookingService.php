@@ -91,6 +91,7 @@ class BookingService
         BookingSource $source,
         ?string $notes,
         User $actor,
+        ?VisitType $visitType = null,
     ): Booking {
         if (! $actor->can(Permissions::BookingsUpdate)) {
             throw new AuthorizationException;
@@ -104,13 +105,14 @@ class BookingService
         $this->assertClinicOpen($clinic, $day);
         $this->assertNoActiveDuplicate($booking->patient, $clinic, $day, $booking->id);
 
-        return DB::transaction(function () use ($booking, $clinic, $day, $source, $notes, $actor): Booking {
+        return DB::transaction(function () use ($booking, $clinic, $day, $source, $notes, $actor, $visitType): Booking {
             $before = $this->snapshot($booking);
             $booking->fill([
                 'clinic_id' => $clinic->id,
                 'booking_date' => $day->toDateString(),
                 'source' => $source,
                 'notes' => $this->blankToNull($notes),
+                'visit_type' => $visitType ?? $booking->visit_type,
             ])->save();
 
             $this->audit->record($actor, 'booking.updated', $booking, [

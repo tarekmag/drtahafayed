@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -65,10 +66,6 @@ class BookingsPage extends Component
 
     public ?int $queuedClinicId = null;
 
-    public string $editName = '';
-
-    public string $editPhone = '';
-
     public string $editDate = '';
 
     public string $editSource = 'phone';
@@ -83,17 +80,24 @@ class BookingsPage extends Component
         $visit = VisitType::tryFrom((string) $type);
         $this->visitType = $visit?->value ?? '';
         $this->formVisitType = $visit?->value ?? VisitType::Examination->value;
-        $this->bookingDate = today()->toDateString();
+        $clinicDate = CurrentClinic::workingDate();
+        $this->bookingDate = $clinicDate;
 
         $date = request()->string('date')->toString();
-
-        if ($date !== '') {
-            $this->filterDate = $date;
-        }
+        $this->filterDate = $date !== '' ? $date : $clinicDate;
     }
 
     public function updatingSearch(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedFilterDate(): void
+    {
+        if ($this->filterDate === '') {
+            $this->filterDate = CurrentClinic::workingDate();
+        }
+
         $this->resetPage();
     }
 
@@ -135,8 +139,6 @@ class BookingsPage extends Component
         $this->authorize('update', $booking);
         $this->openId = $booking->id;
         $this->editingId = $booking->id;
-        $this->editName = $booking->patient->name;
-        $this->editPhone = (string) $booking->patient->contacts->first()?->phone;
         $this->editDate = $booking->booking_date->toDateString();
         $this->editSource = $booking->source->value;
         $this->editNotes = (string) $booking->notes;
@@ -219,31 +221,23 @@ class BookingsPage extends Component
             'editDate' => ['required', 'date'],
             'editSource' => ['required', Rule::enum(BookingSource::class)],
             'editNotes' => ['nullable', 'string', 'max:2000'],
-            'editName' => ['required', 'string', 'max:120'],
-            'editPhone' => ['nullable', 'string', 'max:30'],
         ], [
             'editDate.required' => 'اختَر تاريخ الحجز.',
             'editDate.date' => 'تاريخ الحجز غير صحيح.',
-            'editName.required' => 'اسم المريض مطلوب.',
             'editSource.required' => 'اختَر مصدر الحجز.',
         ]);
 
         $saved = $this->runDesk(function () use ($bookings): void {
             $booking = Booking::query()->with('patient.contacts')->findOrFail($this->editingId);
             $this->authorize('update', $booking);
-            $actor = auth()->user();
-
-            DB::transaction(function () use ($booking, $bookings, $actor): void {
-                $this->syncPatient($booking->patient, $this->editName, $this->editPhone);
-                $bookings->update(
-                    $booking,
-                    $booking->clinic,
-                    $this->editDate,
-                    BookingSource::from($this->editSource),
-                    $this->editNotes,
-                    $actor,
-                );
-            });
+            $bookings->update(
+                $booking,
+                $booking->clinic,
+                $this->editDate,
+                BookingSource::from($this->editSource),
+                $this->editNotes,
+                auth()->user(),
+            );
         });
 
         if ($saved) {
@@ -282,6 +276,9 @@ class BookingsPage extends Component
         $this->saved = 'تم حذف الحجز.';
     }
 
+    #[On('patient-identity-saved')]
+    public function refreshAfterPatientSave(): void {}
+
     public function render(PatientService $patients)
     {
         $clinicId = CurrentClinic::id();
@@ -300,11 +297,10 @@ class BookingsPage extends Component
                         ->orWhereHas('contacts', fn ($contacts) => $contacts->where('phone', 'like', $term));
                 });
             })
-            ->when($this->filterDate !== '', fn ($query) => $query->whereDate('booking_date', $this->filterDate))
+            ->whereDate('booking_date', $this->filterDate !== '' ? $this->filterDate : CurrentClinic::workingDate())
             ->when($this->filterStatus !== '', fn ($query) => $query->where('status', $this->filterStatus))
             ->when($this->filterSource !== '', fn ($query) => $query->where('source', $this->filterSource))
-            ->orderByDesc('booking_date')
-            ->orderByDesc('id')
+            ->orderBy('id')
             ->paginate(12);
 
         $phones = $bookings->getCollection()
@@ -408,13 +404,13 @@ class BookingsPage extends Component
     {
         $this->reset('selectedPatientId', 'patientName', 'phone', 'notes', 'clientToken', 'queuedClinicId');
         $this->source = 'phone';
-        $this->bookingDate = today()->toDateString();
+        $this->bookingDate = CurrentClinic::workingDate();
         $this->formVisitType = $this->visitType !== '' ? $this->visitType : VisitType::Examination->value;
     }
 
     private function resetEdit(): void
     {
-        $this->reset('editingId', 'editName', 'editPhone', 'editNotes');
+        $this->reset('editingId', 'editNotes');
         $this->editSource = 'phone';
         $this->editDate = '';
     }

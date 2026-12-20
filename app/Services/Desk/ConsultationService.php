@@ -78,4 +78,29 @@ class ConsultationService
             return $booking;
         });
     }
+
+    public function toggleUltrasound(Booking $booking, User $actor): Booking
+    {
+        if (! $actor->can(Permissions::ConsultationComplete)) {
+            throw new AuthorizationException;
+        }
+
+        return DB::transaction(function () use ($booking, $actor): Booking {
+            $booking = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+
+            if (! in_array($booking->status, [BookingStatus::Arrived, BookingStatus::InConsultation], true)) {
+                throw new DeskRuleException('status', 'تعليم السونار متاح للمريض الموجود على شاشة الدكتور.');
+            }
+
+            $booking->had_ultrasound = ! $booking->had_ultrasound;
+            $booking->save();
+
+            $this->audit->record($actor, 'consultation.ultrasound', $booking, [
+                'had_ultrasound' => $booking->had_ultrasound,
+                'queue_number' => $booking->queue_number,
+            ]);
+
+            return $booking;
+        });
+    }
 }

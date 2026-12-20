@@ -39,6 +39,7 @@ class BookingFactory extends Factory
             'source' => BookingSource::Phone,
             'visit_type' => VisitType::Examination,
             'status' => BookingStatus::New,
+            'had_ultrasound' => false,
         ];
     }
 }

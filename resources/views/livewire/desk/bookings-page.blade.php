@@ -130,6 +130,7 @@
             </button>
             @if ($openId === $booking->id)
                 <div class="patient-row-body">
+                    <livewire:desk.patient-identity :patient-id="$booking->patient_id" :key="'booking-identity-'.$booking->id" />
                     <div class="text-muted">
                         {{ $booking->booking_date->toDateString() }}
                         — {{ $booking->source->label() }}
@@ -157,14 +158,6 @@
                     </div>
                     @if ($editingId === $booking->id)
                         <form class="vstack gap-3" wire:submit="saveEdit">
-                            <div>
-                                <label class="form-label">اسم المريض</label>
-                                <input class="form-control" wire:model="editName">
-                            </div>
-                            <div>
-                                <label class="form-label">الموبايل</label>
-                                <input class="form-control" wire:model="editPhone">
-                            </div>
                             <div>
                                 <label class="form-label">التاريخ</label>
                                 <input class="form-control" type="date" wire:model="editDate">

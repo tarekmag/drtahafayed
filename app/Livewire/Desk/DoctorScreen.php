@@ -8,6 +8,7 @@ use App\Services\Desk\BookingService;
 use App\Services\Desk\ConsultationService;
 use App\Support\Authorization\Permissions;
 use App\Support\Desk\CurrentClinic;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -25,9 +26,19 @@ class DoctorScreen extends Component
         abort_unless(auth()->user()->can(Permissions::QueueView), 403);
 
         if ($this->date === '') {
-            $this->date = today()->toDateString();
+            $this->date = CurrentClinic::workingDate();
         }
     }
+
+    public function updatedDate(): void
+    {
+        if ($this->date === '') {
+            $this->date = CurrentClinic::workingDate();
+        }
+    }
+
+    #[On('patient-identity-saved')]
+    public function refreshAfterPatientSave(): void {}
 
     public function toggle(int $bookingId): void
     {
@@ -58,13 +69,20 @@ class DoctorScreen extends Component
         }
     }
 
+    public function toggleUltrasound(int $bookingId, ConsultationService $consultations): void
+    {
+        $booking = Booking::query()->findOrFail($bookingId);
+        $this->authorize('completeConsultation', $booking);
+        $this->runDesk(fn () => $consultations->toggleUltrasound($booking, auth()->user()));
+    }
+
     public function render()
     {
         $clinicId = CurrentClinic::id();
         $bookings = $clinicId === null
             ? collect()
             : Booking::query()
-                ->with('patient')
+                ->with(['patient.contacts', 'patient.bookings.clinic'])
                 ->where('clinic_id', $clinicId)
                 ->whereDate('booking_date', $this->date)
                 ->whereIn('status', [

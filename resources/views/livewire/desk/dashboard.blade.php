@@ -15,7 +15,7 @@
         @foreach ([
             ['حجوزات اليوم', $metrics->today, 'ri-calendar-check-fill', 'today', route('desk.bookings', ['date' => today()->toDateString()])],
             ['حجوزات الغد', $metrics->tomorrow, 'ri-calendar-event-fill', 'tomorrow', route('desk.bookings', ['date' => today()->addDay()->toDateString()])],
-            ['خلال الفترة', $metrics->rangeTotal, 'ri-bar-chart-box-fill', 'range', route('desk.reports', ['from' => $from, 'to' => $to])],
+            ['خلال الفترة', $metrics->rangeTotal, 'ri-bar-chart-box-fill', 'range', route('desk.reports', ['date' => $to])],
         ] as [$label, $value, $icon, $tone, $href])
             <a class="card card-animate desk-stat text-reset" href="{{ $href }}">
                 <div class="card-body">

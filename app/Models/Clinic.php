@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 #[Fillable([
     'slug',
@@ -48,6 +50,26 @@ class Clinic extends Model
         $days = array_map(intval(...), $this->days ?? []);
 
         return in_array((int) $date->format('w'), $days, true);
+    }
+
+    public function workingDate(?\DateTimeInterface $from = null): CarbonInterface
+    {
+        $day = Carbon::parse($from ?? today())->startOfDay();
+        $days = array_map(intval(...), $this->days ?? []);
+
+        if ($days === []) {
+            return $day;
+        }
+
+        for ($offset = 0; $offset < 7; $offset++) {
+            $candidate = $day->copy()->addDays($offset);
+
+            if ($this->isOpenOn($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return $day;
     }
 
     /**

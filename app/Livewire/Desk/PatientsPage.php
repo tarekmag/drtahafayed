@@ -9,6 +9,7 @@ use App\Services\Desk\PatientNoteService;
 use App\Services\Desk\PatientService;
 use App\Support\Authorization\Permissions;
 use App\Support\PhoneNumber;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class PatientsPage extends Component
@@ -43,6 +44,16 @@ class PatientsPage extends Component
         $this->patientId = $patient->id;
         $this->patientName = $patient->name;
         $this->reset('noteBody', 'noteReason', 'editingNoteId', 'newPhone');
+    }
+
+    #[On('patient-identity-saved')]
+    public function refreshAfterPatientSave(): void
+    {
+        if ($this->patientId === null) {
+            return;
+        }
+
+        $this->patientName = Patient::query()->findOrFail($this->patientId)->name;
     }
 
     public function saveName(): void

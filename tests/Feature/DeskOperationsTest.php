@@ -11,8 +11,10 @@ use App\Enums\RoleName;
 use App\Enums\VisitType;
 use App\Livewire\Desk\BookingsPage;
 use App\Livewire\Desk\DoctorScreen;
+use App\Livewire\Desk\PatientIdentity;
 use App\Livewire\Desk\PatientsPage;
 use App\Livewire\Desk\QueuePage;
+use App\Livewire\Desk\ReportsPage;
 use App\Mail\NewBookingMail;
 use App\Models\AuditLog;
 use App\Models\Booking;
@@ -437,7 +439,7 @@ class DeskOperationsTest extends TestCase
         $this->assertDatabaseHas('bookings', ['visit_type' => VisitType::Surgery->value]);
     }
 
-    public function test_editing_a_booking_updates_the_name_and_adds_a_phone(): void
+    public function test_editing_a_booking_updates_the_date_source_and_notes(): void
     {
         $secretary = $this->deskUser(RoleName::Secretary);
         $clinic = $this->clinic();
@@ -447,14 +449,17 @@ class DeskOperationsTest extends TestCase
         Livewire::actingAs($secretary)
             ->test(BookingsPage::class)
             ->call('edit', $booking->id)
-            ->set('editName', 'منى أحمد')
-            ->set('editPhone', '01055556666')
+            ->set('editDate', today()->toDateString())
+            ->set('editSource', BookingSource::WhatsApp->value)
+            ->set('editNotes', 'تعديل الموعد')
             ->call('saveEdit')
             ->assertHasNoErrors()
             ->assertSet('editingId', null);
 
-        $this->assertSame('منى أحمد', $patient->refresh()->name);
-        $this->assertTrue($patient->contacts()->where('phone', '01055556666')->exists());
+        $booking->refresh();
+        $this->assertSame(BookingSource::WhatsApp, $booking->source);
+        $this->assertSame('تعديل الموعد', $booking->notes);
+        $this->assertSame('منى', $patient->refresh()->name);
     }
 
     public function test_the_doctor_finishes_a_waiting_patient_without_starting(): void
@@ -588,5 +593,388 @@ class DeskOperationsTest extends TestCase
         $this->assertTrue($first->is($second));
         $this->assertSame(1, Booking::query()->count());
         Mail::assertSent(NewBookingMail::class, count(BookingInbox::addresses()));
+    }
+
+    public function test_the_bookings_page_opens_on_the_next_clinic_working_day(): void
+    {
+        $this->travelTo('2026-12-18 09:00:00');
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic(['days' => [0, 1, 2, 3, 4]]);
+        CurrentClinic::select($clinic->id);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSet('bookingDate', '2026-12-20')
+            ->assertSet('filterDate', '2026-12-20');
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->assertSet('date', '2026-12-20');
+
+        Livewire::actingAs($this->deskUser(RoleName::Doctor))
+            ->test(DoctorScreen::class)
+            ->assertSet('date', '2026-12-20');
+    }
+
+    public function test_the_bookings_page_opens_on_today_when_the_clinic_works_today(): void
+    {
+        $this->travelTo('2026-12-20 09:00:00');
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic(['days' => [0, 1, 2, 3, 4]]);
+        CurrentClinic::select($clinic->id);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSet('bookingDate', '2026-12-20')
+            ->assertSet('filterDate', '2026-12-20');
+    }
+
+    public function test_the_bookings_list_shows_only_the_selected_day(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patients = app(PatientService::class);
+        $bookings = app(BookingService::class);
+        $todayPatient = $patients->create('منى اليوم', null, ContactLabel::Self, $secretary);
+        $laterPatient = $patients->create('سارة بكرة', null, ContactLabel::Self, $secretary);
+        $bookings->create($todayPatient, $clinic, today(), BookingSource::Phone, null, $secretary);
+        $bookings->create($laterPatient, $clinic, today()->addDay(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSee('منى اليوم')
+            ->assertDontSee('سارة بكرة')
+            ->set('filterDate', today()->addDay()->toDateString())
+            ->assertSee('سارة بكرة')
+            ->assertDontSee('منى اليوم');
+    }
+
+    public function test_the_dashboard_date_query_keeps_priority_over_the_clinic_day(): void
+    {
+        $this->travelTo('2026-12-18 09:00:00');
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic(['days' => [0, 1, 2, 3, 4]]);
+        CurrentClinic::select($clinic->id);
+
+        $this->actingAs($secretary)
+            ->get(route('desk.bookings', ['date' => '2026-12-18']))
+            ->assertOk()
+            ->assertSee('2026-12-18');
+    }
+
+    public function test_the_secretary_can_correct_a_patient_name_and_phone_from_the_bookings_page(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', '01000000001', ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('تعديل بيانات المريض');
+
+        Livewire::actingAs($secretary)
+            ->test(PatientIdentity::class, ['patientId' => $patient->id])
+            ->call('edit')
+            ->set('name', 'منى أحمد')
+            ->set('phone', '01055556666')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('تم حفظ بيانات المريض.');
+
+        $this->assertSame('منى أحمد', $patient->refresh()->name);
+        $this->assertTrue($patient->contacts()->where('phone', '01055556666')->where('is_primary', true)->exists());
+    }
+
+    public function test_the_patient_edit_icon_appears_on_the_queue_and_patients_pages(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', '01000000001', ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('تعديل بيانات المريض');
+
+        Livewire::actingAs($secretary)
+            ->test(PatientsPage::class)
+            ->set('search', 'منى')
+            ->call('choose', $patient->id)
+            ->assertSee('تعديل بيانات المريض');
+    }
+
+    public function test_the_doctor_sees_patient_details_without_the_edit_icon(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', '01000000001', ContactLabel::Self, $secretary);
+        $booking = app(QueueService::class)->arrive(
+            app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary),
+            $secretary,
+        );
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('منى')
+            ->assertDontSee('تعديل بيانات المريض');
+
+        Livewire::actingAs($doctor)
+            ->test(PatientIdentity::class, ['patientId' => $patient->id])
+            ->call('edit')
+            ->assertForbidden();
+    }
+
+    public function test_the_secretary_sees_arrive_no_show_and_edit_icons_on_the_queue(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->assertSee('حضر')
+            ->assertSee('لم يحضر')
+            ->assertSee('تعديل');
+    }
+
+    public function test_the_doctor_does_not_see_queue_action_icons(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($doctor)
+            ->test(QueuePage::class)
+            ->assertSee('منى')
+            ->assertDontSee('حضر')
+            ->assertDontSee('لم يحضر')
+            ->assertDontSee('تعديل');
+    }
+
+    public function test_marking_arrival_from_the_queue_shows_the_patient_on_the_doctor_screen(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('arrive', $booking->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame(BookingStatus::Arrived, $booking->refresh()->status);
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->assertSee('منى');
+    }
+
+    public function test_marking_no_show_from_the_queue_records_the_absence(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('markNoShow', $booking->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame(BookingStatus::NoShow, $booking->refresh()->status);
+    }
+
+    public function test_editing_a_queue_booking_changes_consultation_to_examination_and_saves_the_note(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', '01000000001', ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create(
+            $patient,
+            $clinic,
+            today(),
+            BookingSource::Phone,
+            null,
+            $secretary,
+            VisitType::Consultation,
+        );
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('edit', $booking->id)
+            ->assertSee('نوع الزيارة')
+            ->assertSee('إضافة كلام')
+            ->assertSee('رفع الملف')
+            ->set('editVisitType', VisitType::Examination->value)
+            ->set('editNotes', 'تحويل لكشف')
+            ->call('saveEdit')
+            ->assertHasNoErrors()
+            ->assertSee('تم حفظ الحجز.');
+
+        $booking->refresh();
+        $this->assertSame(VisitType::Examination, $booking->visit_type);
+        $this->assertSame('تحويل لكشف', $booking->notes);
+    }
+
+    public function test_the_queue_file_stays_open_for_notes_after_arrival_without_booking_fields(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(QueueService::class)->arrive(
+            app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary),
+            $secretary,
+        );
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('edit', $booking->id)
+            ->assertSee('إضافة كلام')
+            ->assertSee('رفع الملف')
+            ->assertDontSee('حفظ التعديل')
+            ->assertDontSee('نوع الزيارة');
+    }
+
+    public function test_the_daily_report_counts_completed_visits_no_shows_and_ultrasound_and_opens_the_names(): void
+    {
+        $admin = $this->deskUser(RoleName::Admin);
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patients = app(PatientService::class);
+        $bookings = app(BookingService::class);
+        $queue = app(QueueService::class);
+        $consultations = app(ConsultationService::class);
+
+        $examined = $patients->create('منى كشف', '01000000011', ContactLabel::Self, $secretary);
+        $examinedBooking = $queue->arrive(
+            $bookings->create($examined, $clinic, today(), BookingSource::Phone, null, $secretary, VisitType::Examination),
+            $secretary,
+        );
+        $consultations->toggleUltrasound($examinedBooking, $doctor);
+        $consultations->complete($examinedBooking->refresh(), $doctor);
+
+        $waiting = $patients->create('سارة انتظار', '01000000012', ContactLabel::Self, $secretary);
+        $bookings->create($waiting, $clinic, today(), BookingSource::Phone, null, $secretary, VisitType::Consultation);
+
+        $absent = $patients->create('يوسف غياب', '01000000013', ContactLabel::Self, $secretary);
+        $bookings->markNoShow(
+            $bookings->create($absent, $clinic, today(), BookingSource::Phone, null, $secretary, VisitType::FollowUp),
+            $secretary,
+        );
+
+        Livewire::actingAs($admin)
+            ->test(ReportsPage::class)
+            ->assertSet('date', today()->toDateString())
+            ->assertSee('تقرير اليوم')
+            ->assertSee('كشف')
+            ->assertSee('سونار')
+            ->assertDontSee('منى كشف')
+            ->call('toggleSection', VisitType::Examination->value)
+            ->assertSee('منى كشف')
+            ->assertSee('01000000011')
+            ->assertDontSee('سارة انتظار')
+            ->call('toggleSection', VisitType::Consultation->value)
+            ->assertDontSee('سارة انتظار')
+            ->call('toggleSection', 'no_show')
+            ->assertSee('يوسف غياب')
+            ->call('toggleSection', 'ultrasound')
+            ->assertSee('منى كشف');
+    }
+
+    public function test_the_doctor_marks_ultrasound_and_the_secretary_cannot(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', null, ContactLabel::Self, $secretary);
+        $booking = app(QueueService::class)->arrive(
+            app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary),
+            $secretary,
+        );
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('عمل سونار')
+            ->call('toggleUltrasound', $booking->id)
+            ->assertHasNoErrors()
+            ->assertSee('تم عمل سونار');
+
+        $this->assertTrue($booking->refresh()->had_ultrasound);
+
+        Livewire::actingAs($secretary)
+            ->test(DoctorScreen::class)
+            ->call('toggleUltrasound', $booking->id)
+            ->assertForbidden();
+
+        $this->assertTrue($booking->refresh()->had_ultrasound);
+    }
+
+    public function test_the_queue_and_doctor_screen_show_extra_phones_and_previous_bookings_under_the_actions(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى', '01000000021', ContactLabel::Self, $secretary);
+        $patient->contacts()->create([
+            'phone' => '01000000022',
+            'label' => ContactLabel::Family,
+            'is_primary' => false,
+        ]);
+        app(BookingService::class)->create($patient, $clinic, today()->subDay(), BookingSource::Phone, 'زيارة سابقة', $secretary);
+        $booking = app(QueueService::class)->arrive(
+            app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary),
+            $secretary,
+        );
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('01000000022')
+            ->assertSee('أحد الأسرة')
+            ->assertSee('الحجوزات السابقة')
+            ->assertSee('زيارة سابقة');
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->call('toggle', $booking->id)
+            ->assertSee('تم الكشف')
+            ->assertSee('عمل سونار')
+            ->assertSee('01000000022')
+            ->assertSee('الحجوزات السابقة')
+            ->assertSee('زيارة سابقة');
+    }
+
+    public function test_the_doctor_cannot_open_the_reports_page(): void
+    {
+        $doctor = $this->deskUser(RoleName::Doctor);
+
+        $this->actingAs($doctor)
+            ->get(route('desk.reports'))
+            ->assertForbidden();
     }
 }
