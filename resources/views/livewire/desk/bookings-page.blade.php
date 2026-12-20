@@ -118,15 +118,15 @@
             );
         @endphp
         <article class="card patient-row {{ $openId === $booking->id ? 'is-open' : '' }}" wire:key="booking-{{ $booking->id }}">
-            <button class="patient-row-toggle" type="button" wire:click="toggle({{ $booking->id }})">
+            <button class="patient-row-toggle" type="button" wire:click="toggle({{ $booking->id }})" aria-expanded="{{ $openId === $booking->id ? 'true' : 'false' }}">
                 <span class="patient-row-main">
                     <span class="patient-row-name">{{ $booking->patient->name }}</span>
                 </span>
                 <span class="patient-row-side">
                     <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
                     <span class="patient-row-status is-{{ $booking->status->value }}">{{ $booking->status->label() }}</span>
-                    <i class="ri-arrow-down-s-line patient-row-chevron"></i>
                 </span>
+                <i class="ri-arrow-down-s-line patient-row-chevron"></i>
             </button>
             @if ($openId === $booking->id)
                 <div class="patient-row-body">

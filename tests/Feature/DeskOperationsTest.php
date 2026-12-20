@@ -977,4 +977,45 @@ class DeskOperationsTest extends TestCase
             ->get(route('desk.reports'))
             ->assertForbidden();
     }
+
+    public function test_tapping_the_patient_name_opens_the_row_on_desk_lists(): void
+    {
+        $secretary = $this->deskUser(RoleName::Secretary);
+        $clinic = $this->clinic();
+        CurrentClinic::select($clinic->id);
+        $patient = app(PatientService::class)->create('منى أحمد الطويل', '01000000001', ContactLabel::Self, $secretary);
+        $booking = app(BookingService::class)->create($patient, $clinic, today(), BookingSource::Phone, null, $secretary);
+
+        Livewire::actingAs($secretary)
+            ->test(BookingsPage::class)
+            ->assertSeeHtml('<span class="patient-row-name">منى أحمد الطويل</span>')
+            ->assertDontSee('تعديل بيانات المريض')
+            ->call('toggle', $booking->id)
+            ->assertSee('تعديل بيانات المريض');
+
+        Livewire::actingAs($secretary)
+            ->test(QueuePage::class)
+            ->assertSeeHtml('<span class="patient-row-name">منى أحمد الطويل</span>')
+            ->assertDontSee('تعديل بيانات المريض')
+            ->call('toggle', $booking->id)
+            ->assertSee('تعديل بيانات المريض');
+
+        Livewire::actingAs($secretary)
+            ->test(PatientsPage::class)
+            ->set('search', 'منى أحمد الطويل')
+            ->assertSeeHtml('<span class="patient-row-name">منى أحمد الطويل</span>')
+            ->assertDontSee('تعديل بيانات المريض')
+            ->call('choose', $patient->id)
+            ->assertSee('تعديل بيانات المريض');
+
+        $doctor = $this->deskUser(RoleName::Doctor);
+        $arrived = app(QueueService::class)->arrive($booking->refresh(), $secretary);
+
+        Livewire::actingAs($doctor)
+            ->test(DoctorScreen::class)
+            ->assertSeeHtml('<span class="patient-row-name">منى أحمد الطويل</span>')
+            ->assertDontSee('تم الكشف')
+            ->call('toggle', $arrived->id)
+            ->assertSee('تم الكشف');
+    }
 }
