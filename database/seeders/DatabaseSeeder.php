@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
         $admin = User::factory()->create([
             'name' => 'Admin User',
             'email' => 'admin@admin.com',
-            'password' => Hash::make('admin123'),
+            'password' => Hash::make('admin@123'),
         ]);
         $admin->assignRole(RoleName::Admin->value);
 
