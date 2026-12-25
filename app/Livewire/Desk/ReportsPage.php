@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Desk;
 
+use App\Enums\BookingSource;
 use App\Enums\BookingStatus;
 use App\Enums\VisitType;
 use App\Models\Booking;
@@ -12,7 +13,9 @@ use Livewire\Component;
 
 class ReportsPage extends Component
 {
-    public string $date = '';
+    public string $from = '';
+
+    public string $to = '';
 
     public ?string $openSection = null;
 
@@ -20,17 +23,25 @@ class ReportsPage extends Component
     {
         abort_unless(auth()->user()->can(Permissions::ReportsView), 403);
 
+        $today = CurrentClinic::workingDate();
         $date = request()->string('date')->toString();
         $from = request()->string('from')->toString();
-        $this->date = $date !== '' ? $date : ($from !== '' ? $from : CurrentClinic::workingDate());
+        $to = request()->string('to')->toString();
+
+        $this->from = $from !== '' ? $from : ($date !== '' ? $date : $today);
+        $this->to = $to !== '' ? $to : ($date !== '' ? $date : $today);
+        $this->normalizeRange();
     }
 
-    public function updatedDate(): void
+    public function updatedFrom(): void
     {
-        if ($this->date === '') {
-            $this->date = CurrentClinic::workingDate();
-        }
+        $this->normalizeRange();
+        $this->openSection = null;
+    }
 
+    public function updatedTo(): void
+    {
+        $this->normalizeRange();
         $this->openSection = null;
     }
 
@@ -53,7 +64,9 @@ class ReportsPage extends Component
             : Booking::query()
                 ->with('patient.contacts')
                 ->where('clinic_id', $clinicId)
-                ->whereDate('booking_date', $this->date)
+                ->whereDate('booking_date', '>=', $this->from)
+                ->whereDate('booking_date', '<=', $this->to)
+                ->orderBy('booking_date')
                 ->orderBy('id')
                 ->get();
 
@@ -61,6 +74,7 @@ class ReportsPage extends Component
 
         return view('livewire.desk.reports-page', [
             'groups' => $groups,
+            'sourceCounts' => $this->sourceCounts($bookings),
             'openBookings' => $this->openSection === null ? collect() : ($groups[$this->openSection]['bookings'] ?? collect()),
             'canExport' => auth()->user()->can(Permissions::ReportsExport),
         ]);
@@ -110,5 +124,40 @@ class ReportsPage extends Component
         ];
 
         return $groups;
+    }
+
+    /**
+     * @param  Collection<int, Booking>  $bookings
+     * @return list<array{label: string, count: int}>
+     */
+    private function sourceCounts(Collection $bookings): array
+    {
+        $counts = [];
+
+        foreach (BookingSource::cases() as $source) {
+            $counts[] = [
+                'label' => $source->label(),
+                'count' => $bookings->filter(fn (Booking $booking): bool => $booking->source === $source)->count(),
+            ];
+        }
+
+        return $counts;
+    }
+
+    private function normalizeRange(): void
+    {
+        $today = CurrentClinic::workingDate();
+
+        if ($this->from === '') {
+            $this->from = $today;
+        }
+
+        if ($this->to === '') {
+            $this->to = $today;
+        }
+
+        if ($this->from > $this->to) {
+            [$this->from, $this->to] = [$this->to, $this->from];
+        }
     }
 }

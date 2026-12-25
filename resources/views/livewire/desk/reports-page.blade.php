@@ -1,9 +1,13 @@
 <div class="card">
-    <div class="card-header"><h5 class="card-title mb-0">تقرير اليوم</h5></div>
+    <div class="card-header"><h5 class="card-title mb-0">التقرير</h5></div>
     <div class="card-body vstack gap-3">
         <div>
-            <label class="form-label">اليوم</label>
-            <input class="form-control" type="date" wire:model.live="date">
+            <label class="form-label">من</label>
+            <input class="form-control" type="date" wire:model.live="from">
+        </div>
+        <div>
+            <label class="form-label">إلى</label>
+            <input class="form-control" type="date" wire:model.live="to">
         </div>
         @foreach ($groups as $section => $group)
             <div>
@@ -25,8 +29,17 @@
                 @endif
             </div>
         @endforeach
+        <div>
+            <h6 class="mb-2">حسب المصدر</h6>
+            @foreach ($sourceCounts as $source)
+                <div class="d-flex justify-content-between border-bottom py-2" wire:key="report-source-{{ $source['label'] }}">
+                    <span>{{ $source['label'] }}</span>
+                    <span class="fw-semibold">{{ $source['count'] }}</span>
+                </div>
+            @endforeach
+        </div>
         @if ($canExport)
-            <a class="btn btn-success" href="{{ route('desk.reports.export', ['from' => $date, 'to' => $date]) }}">تصدير Excel</a>
+            <a class="btn btn-success" href="{{ route('desk.reports.export', ['from' => $from, 'to' => $to]) }}">تصدير Excel</a>
         @endif
     </div>
 </div>

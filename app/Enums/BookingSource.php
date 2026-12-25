@@ -8,6 +8,7 @@ enum BookingSource: string
     case Phone = 'phone';
     case WhatsApp = 'whatsapp';
     case WalkIn = 'walk_in';
+    case Advertisement = 'advertisement';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum BookingSource: string
             self::Phone => 'مكالمة',
             self::WhatsApp => 'واتساب',
             self::WalkIn => 'حضور مباشر',
+            self::Advertisement => 'إعلان',
         };
     }
 }

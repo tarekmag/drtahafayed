@@ -34,6 +34,8 @@ final class Permissions
 
     public const PatientsUpdate = 'patients.update';
 
+    public const PatientsDelete = 'patients.delete';
+
     public const PatientFilesManage = 'patient_files.manage';
 
     public const NotesAdministrativeView = 'notes.administrative.view';
@@ -81,6 +83,7 @@ final class Permissions
             self::PatientsView,
             self::PatientsCreate,
             self::PatientsUpdate,
+            self::PatientsDelete,
             self::PatientFilesManage,
             self::NotesAdministrativeView,
             self::NotesAdministrativeManage,
@@ -112,6 +115,7 @@ final class Permissions
             self::PatientsView,
             self::PatientsCreate,
             self::PatientsUpdate,
+            self::PatientsDelete,
             self::PatientFilesManage,
             self::NotesAdministrativeView,
             self::NotesAdministrativeManage,
@@ -162,6 +166,7 @@ final class Permissions
                     [self::PatientsView, 'رؤية المرضى', 'يفتح ملف المريض وزياراته السابقة'],
                     [self::PatientsCreate, 'إضافة مريض', 'يسجّل مريضًا جديدًا'],
                     [self::PatientsUpdate, 'تعديل المريض', 'يصحّح الاسم أو رقم الهاتف'],
+                    [self::PatientsDelete, 'حذف المريض', 'يحذف مريضًا ليس له أي حجز'],
                     [self::PatientFilesManage, 'ملفات المريض', 'يرفع روشته أو صورة ويطّلع عليها'],
                 ],
             ],

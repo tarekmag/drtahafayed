@@ -20,6 +20,8 @@ class PatientIdentity extends Component
 
     public string $phone = '';
 
+    public string $age = '';
+
     public ?string $saved = null;
 
     public function mount(int $patientId): void
@@ -50,11 +52,17 @@ class PatientIdentity extends Component
     public function save(PatientService $patients): void
     {
         $this->saved = null;
+        $this->age = trim($this->age);
+
         $this->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'age' => $this->age === '' ? ['nullable'] : ['integer', 'min:0', 'max:120'],
         ], [
             'name.required' => 'اسم المريض مطلوب.',
+            'age.integer' => 'السن غير صحيح.',
+            'age.min' => 'السن غير صحيح.',
+            'age.max' => 'السن غير صحيح.',
         ]);
 
         $saved = $this->runDesk(function () use ($patients): void {
@@ -65,6 +73,7 @@ class PatientIdentity extends Component
                 $this->name,
                 $this->phone !== '' ? $this->phone : null,
                 auth()->user(),
+                $this->age === '' ? null : (int) $this->age,
             );
         });
 
@@ -96,5 +105,6 @@ class PatientIdentity extends Component
         $primary = $patient->contacts->firstWhere('is_primary', true) ?? $patient->contacts->first();
         $this->name = $patient->name;
         $this->phone = (string) $primary?->phone;
+        $this->age = $patient->age !== null ? (string) $patient->age : '';
     }
 }

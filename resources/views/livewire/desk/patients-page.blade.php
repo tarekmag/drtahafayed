@@ -16,6 +16,17 @@
             @if ($patient && $patient->id === $result->id)
                 <div class="patient-row-body">
                     <livewire:desk.patient-identity :patient-id="$patient->id" :key="'patient-identity-'.$patient->id" />
+                    @can('bookings.create')
+                        <div class="patient-booking-links">
+                            @foreach ($visitTypes as $type)
+                                <a class="btn btn-primary" href="{{ route('desk.bookings', ['type' => $type->value, 'patient' => $patient->id]) }}">{{ $type->label() }}</a>
+                            @endforeach
+                        </div>
+                    @endcan
+                    @can('delete', $patient)
+                        <button class="btn btn-outline-danger" type="button" wire:click="deletePatient" wire:confirm="حذف المريض؟">حذف</button>
+                        @error('patient') <div class="text-danger">{{ $message }}</div> @enderror
+                    @endcan
                     @can('patients.update')
                         <form class="vstack gap-3" wire:submit="addPhone">
                             <div>

@@ -1,6 +1,6 @@
 @extends('layouts.desk')
 
-@section('title', 'التقارير')
+@section('title', 'التقرير')
 
 @section('content')
     <livewire:desk.reports-page />

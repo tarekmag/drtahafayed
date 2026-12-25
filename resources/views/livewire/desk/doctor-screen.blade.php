@@ -14,6 +14,9 @@
                     <span class="patient-row-number">{{ $booking->queue_number }}</span>
                     <span class="patient-row-name">{{ $booking->patient->name }}</span>
                 </span>
+                <span class="patient-row-side">
+                    <span class="patient-row-type">{{ $booking->visit_type->label() }}</span>
+                </span>
                 <i class="ri-arrow-down-s-line patient-row-chevron"></i>
             </button>
             @if ($openId === $booking->id)

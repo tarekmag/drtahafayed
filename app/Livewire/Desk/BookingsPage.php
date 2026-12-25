@@ -56,6 +56,8 @@ class BookingsPage extends Component
 
     public string $phone = '';
 
+    public string $age = '';
+
     public string $bookingDate = '';
 
     public string $source = 'phone';
@@ -85,6 +87,12 @@ class BookingsPage extends Component
 
         $date = request()->string('date')->toString();
         $this->filterDate = $date !== '' ? $date : $clinicDate;
+
+        $patientId = request()->integer('patient');
+
+        if ($patientId > 0) {
+            $this->choosePatient($patientId);
+        }
     }
 
     public function updatingSearch(): void
@@ -108,11 +116,12 @@ class BookingsPage extends Component
 
     public function choosePatient(int $patientId): void
     {
-        $patient = Patient::query()->findOrFail($patientId);
+        $patient = Patient::query()->with('contacts')->findOrFail($patientId);
         $this->authorize('view', $patient);
         $this->selectedPatientId = $patient->id;
         $this->patientName = $patient->name;
         $this->phone = (string) $patient->contacts->first()?->phone;
+        $this->age = $patient->age !== null ? (string) $patient->age : '';
     }
 
     public function toggle(int $bookingId): void
@@ -155,6 +164,8 @@ class BookingsPage extends Component
             return;
         }
 
+        $this->age = trim($this->age);
+
         $this->validate([
             'bookingDate' => ['required', 'date'],
             'source' => ['required', Rule::enum(BookingSource::class)],
@@ -162,12 +173,16 @@ class BookingsPage extends Component
             'notes' => ['nullable', 'string', 'max:2000'],
             'patientName' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'age' => $this->age === '' ? ['nullable'] : ['integer', 'min:0', 'max:120'],
             'queuedClinicId' => ['nullable', 'integer'],
         ], [
             'bookingDate.required' => 'اختَر تاريخ الحجز.',
             'bookingDate.date' => 'تاريخ الحجز غير صحيح.',
             'patientName.required' => 'اسم المريض مطلوب.',
             'source.required' => 'اختَر مصدر الحجز.',
+            'age.integer' => 'السن غير صحيح.',
+            'age.min' => 'السن غير صحيح.',
+            'age.max' => 'السن غير صحيح.',
         ]);
 
         $clinic = $this->queuedClinicId
@@ -190,7 +205,7 @@ class BookingsPage extends Component
                 $patient = $this->resolvePatient($patients, $actor);
 
                 if ($this->selectedPatientId !== null && $actor->can('update', $patient)) {
-                    $this->syncPatient($patient, $this->patientName, $this->phone);
+                    $this->syncPatient($patient, $this->patientName, $this->phone, $this->parsedAge());
                 }
 
                 $this->authorize('create', Booking::class);
@@ -358,13 +373,19 @@ class BookingsPage extends Component
             $this->phone !== '' ? $this->phone : null,
             ContactLabel::Self,
             $actor,
+            $this->parsedAge(),
         );
     }
 
-    private function syncPatient(Patient $patient, string $name, string $phone): void
+    private function syncPatient(Patient $patient, string $name, string $phone, ?int $age): void
     {
         $this->authorize('update', $patient);
         $patient->name = trim($name);
+
+        if ($age !== null) {
+            $patient->age = $age;
+        }
+
         $patient->save();
 
         $normalized = PhoneNumber::normalize($phone);
@@ -402,7 +423,7 @@ class BookingsPage extends Component
 
     private function resetForm(): void
     {
-        $this->reset('selectedPatientId', 'patientName', 'phone', 'notes', 'clientToken', 'queuedClinicId');
+        $this->reset('selectedPatientId', 'patientName', 'phone', 'age', 'notes', 'clientToken', 'queuedClinicId');
         $this->source = 'phone';
         $this->bookingDate = CurrentClinic::workingDate();
         $this->formVisitType = $this->visitType !== '' ? $this->visitType : VisitType::Examination->value;
@@ -413,5 +434,12 @@ class BookingsPage extends Component
         $this->reset('editingId', 'editNotes');
         $this->editSource = 'phone';
         $this->editDate = '';
+    }
+
+    private function parsedAge(): ?int
+    {
+        $age = trim($this->age);
+
+        return $age === '' ? null : (int) $age;
     }
 }

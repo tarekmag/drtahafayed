@@ -377,6 +377,28 @@ button.patient-row-toggle:focus {
     gap: .5rem;
 }
 
+.patient-booking-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.booking-name-age {
+    display: flex;
+    align-items: flex-end;
+    gap: .75rem;
+}
+
+.booking-name-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.booking-age-field {
+    flex: 0 0 5.5rem;
+    width: 5.5rem;
+}
+
 .desk-stat {
     text-decoration: none;
 }

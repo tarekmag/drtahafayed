@@ -220,6 +220,7 @@
                     const values = {
                         patientName: '',
                         phone: '',
+                        age: '',
                         bookingDate: '',
                         source: '',
                         notes: '',
@@ -267,7 +268,7 @@
                     this.applyToWire(data);
                 },
                 applyToWire(data) {
-                    ['patientName', 'phone', 'bookingDate', 'source', 'notes'].forEach((field) => {
+                    ['patientName', 'phone', 'age', 'bookingDate', 'source', 'notes'].forEach((field) => {
                         if (typeof data[field] === 'string') {
                             this.$wire.set(field, data[field], false);
                         }

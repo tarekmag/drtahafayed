@@ -27,4 +27,9 @@ class PatientPolicy
     {
         return $user->can(Permissions::PatientsUpdate);
     }
+
+    public function delete(User $user, Patient $patient): bool
+    {
+        return $user->can(Permissions::PatientsDelete);
+    }
 }

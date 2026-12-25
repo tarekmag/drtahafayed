@@ -4,6 +4,7 @@ namespace App\Livewire\Desk;
 
 use App\Enums\ContactLabel;
 use App\Enums\NoteKind;
+use App\Enums\VisitType;
 use App\Models\Patient;
 use App\Services\Desk\PatientNoteService;
 use App\Services\Desk\PatientService;
@@ -123,6 +124,18 @@ class PatientsPage extends Component
         $this->runDesk(fn () => $notes->delete(auth()->user(), $note, $this->noteReason));
     }
 
+    public function deletePatient(PatientService $patients): void
+    {
+        $patient = $this->patient();
+        $this->authorize('delete', $patient);
+
+        $deleted = $this->runDesk(fn () => $patients->delete($patient, auth()->user()));
+
+        if ($deleted) {
+            $this->reset('patientId', 'patientName', 'newPhone', 'noteBody', 'noteReason', 'editingNoteId');
+        }
+    }
+
     public function render(PatientService $patients)
     {
         $patient = $this->patientId
@@ -139,6 +152,7 @@ class PatientsPage extends Component
             'results' => $results,
             'patient' => $patient,
             'labels' => ContactLabel::cases(),
+            'visitTypes' => VisitType::cases(),
         ]);
     }
 

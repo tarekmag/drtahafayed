@@ -7,9 +7,15 @@
         <form class="card" data-booking-form @submit.prevent="submitBooking">
             <div class="card-header"><h5 class="card-title mb-0">{{ $formTitle }}</h5></div>
             <div class="card-body vstack gap-3">
-                <div>
-                    <label class="form-label">اسم المريض</label>
-                    <input class="form-control" data-draft="patientName" wire:model.live.debounce.300ms="patientName">
+                <div class="booking-name-age">
+                    <div class="booking-name-field">
+                        <label class="form-label">اسم المريض</label>
+                        <input class="form-control" data-draft="patientName" wire:model.live.debounce.300ms="patientName">
+                    </div>
+                    <div class="booking-age-field">
+                        <label class="form-label">السن</label>
+                        <input class="form-control" data-draft="age" type="number" min="0" max="120" inputmode="numeric" wire:model="age">
+                    </div>
                 </div>
                 @if ($candidates->isNotEmpty())
                     <div class="vstack gap-2">

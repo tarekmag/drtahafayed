@@ -10,6 +10,7 @@ use App\Support\PhoneNumber;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PatientService
 {
@@ -65,7 +66,7 @@ class PatientService
             ->get();
     }
 
-    public function create(string $name, ?string $phone, ContactLabel $label, ?User $actor): Patient
+    public function create(string $name, ?string $phone, ContactLabel $label, ?User $actor, ?int $age = null): Patient
     {
         if ($actor !== null && ! $actor->can(Permissions::PatientsCreate)) {
             throw new AuthorizationException;
@@ -77,9 +78,12 @@ class PatientService
             throw new DeskRuleException('name', 'اسم المريض مطلوب.');
         }
 
-        return DB::transaction(function () use ($name, $phone, $label, $actor): Patient {
+        $age = $this->normalizedAge($age);
+
+        return DB::transaction(function () use ($name, $phone, $label, $actor, $age): Patient {
             $patient = Patient::query()->create([
                 'name' => $name,
+                'age' => $age,
                 'created_by' => $actor?->id,
             ]);
 
@@ -94,14 +98,14 @@ class PatientService
             }
 
             $this->audit->record($actor, 'patient.created', $patient, [
-                'after' => ['name' => $name, 'phone' => $normalized],
+                'after' => ['name' => $name, 'age' => $age, 'phone' => $normalized],
             ]);
 
             return $patient->load('contacts');
         });
     }
 
-    public function update(Patient $patient, string $name, ?string $phone, User $actor): Patient
+    public function update(Patient $patient, string $name, ?string $phone, User $actor, ?int $age = null): Patient
     {
         if (! $actor->can(Permissions::PatientsUpdate)) {
             throw new AuthorizationException;
@@ -113,15 +117,19 @@ class PatientService
             throw new DeskRuleException('name', 'اسم المريض مطلوب.');
         }
 
-        return DB::transaction(function () use ($patient, $name, $phone, $actor): Patient {
+        $age = $this->normalizedAge($age);
+
+        return DB::transaction(function () use ($patient, $name, $phone, $actor, $age): Patient {
             $patient->load('contacts');
             $primary = $patient->contacts->firstWhere('is_primary', true) ?? $patient->contacts->first();
             $before = [
                 'name' => $patient->name,
+                'age' => $patient->age,
                 'phone' => $primary?->phone,
             ];
 
             $patient->name = $name;
+            $patient->age = $age;
             $patient->save();
 
             $normalized = PhoneNumber::normalize($phone);
@@ -154,11 +162,53 @@ class PatientService
                 'before' => $before,
                 'after' => [
                     'name' => $patient->name,
+                    'age' => $patient->age,
                     'phone' => $updatedPrimary?->phone,
                 ],
             ]);
 
             return $patient;
         });
+    }
+
+    public function delete(Patient $patient, User $actor): void
+    {
+        if (! $actor->can(Permissions::PatientsDelete)) {
+            throw new AuthorizationException;
+        }
+
+        if ($patient->bookings()->exists()) {
+            throw new DeskRuleException('patient', 'لا يمكن حذف مريض له حجوزات.');
+        }
+
+        DB::transaction(function () use ($patient, $actor): void {
+            $patient->load('files');
+
+            $this->audit->record($actor, 'patient.deleted', $patient, [
+                'before' => [
+                    'name' => $patient->name,
+                    'age' => $patient->age,
+                ],
+            ]);
+
+            foreach ($patient->files as $file) {
+                Storage::disk('local')->delete($file->path);
+            }
+
+            $patient->delete();
+        });
+    }
+
+    private function normalizedAge(?int $age): ?int
+    {
+        if ($age === null) {
+            return null;
+        }
+
+        if ($age < 0 || $age > 120) {
+            throw new DeskRuleException('age', 'السن غير صحيح.');
+        }
+
+        return $age;
     }
 }
