@@ -265,7 +265,14 @@
                     this.pending = data.pending === true;
                     this.clientToken = typeof data.clientToken === 'string' ? data.clientToken : '';
                     this.storedClinicId = Number.isInteger(data.queuedClinicId) ? data.queuedClinicId : null;
-                    this.applyToWire(data);
+
+                    const restored = { ...data };
+
+                    if (! this.pending) {
+                        delete restored.bookingDate;
+                    }
+
+                    this.applyToWire(restored);
                 },
                 applyToWire(data) {
                     ['patientName', 'phone', 'age', 'bookingDate', 'source', 'notes'].forEach((field) => {
